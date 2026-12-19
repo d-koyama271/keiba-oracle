@@ -1,0 +1,2485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ターコイズSのAI予想。各馬の1着確率、予想理由、予算配分方式と期待値重視方式による購入シミュレーションを掲載します。">
+  <title>ターコイズS AI予想 | keiba-oracle</title>
+  <style>
+    :root {
+      --status-prediction-bg: #dde9e4;
+      --status-prediction-color: #32594d;
+      --status-prediction-border: #b8cec5;
+      --status-result-bg: #e4eef3;
+      --status-result-color: #315b78;
+      --status-result-border: #b7cbd7;
+      --status-pending-bg: #ececeb;
+      --status-pending-color: #5f625f;
+      --status-pending-border: #d0d1cf;
+    }
+    body {
+      margin: 0;
+      font-family: "Yu Gothic", "Hiragino Sans", sans-serif;
+      background: #f2f2f0;
+      color: #1f2520;
+    }
+    .status {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .status-cancelled { background: #f8e3e3; color: #942f2f; border-color: #dbaaaa; }
+    .status-prediction {
+      background: var(--status-prediction-bg);
+      color: var(--status-prediction-color);
+      border-color: var(--status-prediction-border);
+    }
+    .status-result {
+      background: var(--status-result-bg);
+      color: var(--status-result-color);
+      border-color: var(--status-result-border);
+    }
+    .status-pending {
+      background: var(--status-pending-bg);
+      color: var(--status-pending-color);
+      border-color: var(--status-pending-border);
+    }
+    .race-grade {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid #c8c1b7;
+      border-radius: 999px;
+      background: #f3f0ea;
+      color: #615c55;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.2;
+      vertical-align: middle;
+    }
+    .race-grade-g3 {
+      border-color: #c8c1b7;
+      background: #f3f0ea;
+      color: #615c55;
+      font-weight: 500;
+    }
+    .race-grade-g2 {
+      border-color: #9fb8ae;
+      background: #edf4f1;
+      color: #3f675b;
+      font-weight: 600;
+    }
+    .race-grade-g1 {
+      border-color: #b99543;
+      background: #f7edcf;
+      color: #705514;
+      font-weight: 700;
+    }
+    .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .nowrap {
+      white-space: nowrap;
+      word-break: keep-all;
+    }
+  </style>
+  <style>
+
+    :root {
+      color-scheme: light;
+      --bg: #f4f1ea;
+      --panel: #fffdf8;
+      --ink: #1f2520;
+      --line: #d5ccbe;
+      --accent: #32594d;
+      --muted: #6f766c;
+    }
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+      box-sizing: border-box;
+      min-width: 0;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 30px rgba(50, 89, 77, 0.06);
+      min-width: 0;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .meta, .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      font-size: 14px;
+    }
+    .page-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .ai-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 1px solid #c8b9dc;
+      border-radius: 999px;
+      background: #eee8f6;
+      color: #604879;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .prediction-table tbody tr:nth-child(even),
+    .result-table tbody tr:nth-child(even) {
+      background: #faf6ee;
+    }
+    table tbody tr.ev-above-threshold {
+      background: #f6f3f8;
+    }
+    .sort-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sort-button:hover,
+    .sort-button:focus-visible {
+      color: var(--accent);
+    }
+    .sort-button:focus-visible {
+      outline: 2px solid #9bb8ae;
+      outline-offset: 2px;
+    }
+    .sort-indicator {
+      font-size: 11px;
+      opacity: 0.75;
+    }
+    table tbody tr.selected-row { background: #fff6dc; }
+    .race-meta-spacer { display: none; }
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .prediction-description {
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    a { color: var(--accent); }
+    ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .simulator-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+      gap: 12px;
+      align-items: end;
+      margin: 18px 0;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #f8f4ec;
+    }
+    .simulator-field {
+      display: grid;
+      min-width: 0;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .simulator-field-label {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .simulator-field input,
+    .simulator-field select {
+      width: 100%;
+      box-sizing: border-box;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+    .simulator-form button[type="submit"] {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 18px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .simulator-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin: 12px 0;
+    }
+    .simulator-error {
+      color: #9b352b;
+      font-weight: 700;
+    }
+    .table-scroll-hint { display: none; }
+    .horse-name {
+      min-width: 8em;
+      white-space: nowrap;
+      word-break: keep-all;
+      overflow-wrap: normal;
+    }
+    .prediction-table { min-width: 980px; }
+    .prediction-table .reason-cell {
+      min-width: 300px;
+      white-space: normal;
+      line-height: 1.6;
+    }
+    .value-detail-table { min-width: 1200px; }
+    .simulation-table { min-width: 680px; }
+    .evaluation-table { min-width: 860px; }
+    .evaluation-table .rejection-reason-cell {
+      min-width: 280px;
+      white-space: normal;
+      line-height: 1.6;
+    }
+    .result-table { min-width: 820px; }
+    .term-with-tooltip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .term-tooltip {
+      display: inline-flex;
+      align-items: center;
+    }
+    .term-tooltip .tooltip-trigger {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1;
+      cursor: help;
+    }
+    .term-tooltip .tooltip-trigger:hover,
+    .term-tooltip .tooltip-trigger:focus-visible {
+      color: var(--accent);
+      outline: 2px solid #9bb8ae;
+      outline-offset: 2px;
+    }
+    .tooltip-content {
+      position: fixed;
+      z-index: 100;
+      left: 50%;
+      bottom: 20px;
+      width: min(440px, calc(100vw - 32px));
+      box-sizing: border-box;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: #243b36;
+      color: #fff;
+      box-shadow: 0 12px 32px rgba(31, 37, 32, 0.24);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.6;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+    }
+    .term-tooltip:hover .tooltip-content,
+    .tooltip-trigger:focus-visible + .tooltip-content,
+    .term-tooltip[data-open="true"] .tooltip-content {
+      visibility: visible;
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .ticket-tabs { margin: 12px 0 20px; }
+    [data-ticket-panel][hidden] { display: none; }
+    .simulation-section {
+      margin-top: 32px;
+    }
+    .simulation-section-title {
+      color: var(--accent);
+      margin-bottom: 18px;
+    }
+    .ai-method-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ai-method-tab {
+      margin: 0 0 -1px;
+      padding: 9px 14px;
+      border: 1px solid transparent;
+      border-radius: 10px 10px 0 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ai-method-tab[aria-selected="true"] {
+      border-color: var(--line);
+      border-bottom-color: var(--panel);
+      border-radius: 10px 10px 0 0;
+      background: var(--panel);
+      color: var(--accent);
+    }
+    .prediction-section.has-ai-tabs .prediction-method-tabs,
+    .simulation-section.has-ai-tabs .simulation-method-tabs,
+    .result-section.has-ai-tabs .result-method-tabs {
+      position: relative;
+      z-index: 2;
+      align-items: flex-end;
+      margin-bottom: -1px;
+      border-bottom: 0;
+    }
+    .prediction-section.has-ai-tabs .prediction-method-tabs .ai-method-tab,
+    .simulation-section.has-ai-tabs .simulation-method-tabs .ai-method-tab,
+    .result-section.has-ai-tabs .result-method-tabs .ai-method-tab {
+      position: relative;
+      margin-bottom: 0;
+      border-color: var(--line);
+      background: #f4f2ed;
+    }
+    .prediction-section.has-ai-tabs .prediction-method-tabs .ai-method-tab[aria-selected="true"],
+    .simulation-section.has-ai-tabs .simulation-method-tabs .ai-method-tab[aria-selected="true"],
+    .result-section.has-ai-tabs .result-method-tabs .ai-method-tab[aria-selected="true"] {
+      z-index: 3;
+      border-bottom-color: var(--panel);
+      background: var(--panel);
+    }
+    .prediction-section.has-ai-tabs .prediction-method-tabs .ai-method-tab[aria-selected="true"]::after,
+    .simulation-section.has-ai-tabs .simulation-method-tabs .ai-method-tab[aria-selected="true"]::after,
+    .result-section.has-ai-tabs .result-method-tabs .ai-method-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: -2px;
+      left: 0;
+      height: 3px;
+      background: var(--panel);
+    }
+    .prediction-section.has-ai-tabs .prediction-method-content,
+    .simulation-section.has-ai-tabs .simulation-method-content,
+    .result-section.has-ai-tabs .result-method-content {
+      position: relative;
+      z-index: 1;
+      margin-top: 0;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 0 14px 14px 14px;
+      background: var(--panel);
+    }
+    .prediction-method-content > .prediction-description {
+      margin-top: 0;
+    }
+    .simulation-method-content > .simulation-panel {
+      margin-bottom: 0;
+    }
+    .simulation-method-content > .simulation-panel + .simulation-panel {
+      margin-top: 24px;
+    }
+    #custom-simulator {
+      margin-top: 30px;
+    }
+    .result-method-content > .result-panel { margin-bottom: 0; }
+    .result-method-content > .result-panel + .result-panel { margin-top: 18px; }
+    .result-method-content > .ticket-tabs { margin-top: 28px; }
+    .ai-method-tab:focus-visible {
+      outline: 2px solid #9bb8ae;
+      outline-offset: 2px;
+    }
+    .simulation-panel h4 {
+      margin: 30px 0 10px;
+    }
+    .simulation-panel h4.simulation-block-title {
+      margin: 16px 0 8px;
+    }
+    .simulation-panel h4.simulation-result-title {
+      margin-top: 20px;
+    }
+    .value-simulation-panel .simulation-details {
+      margin-top: 18px;
+    }
+    .dutching-pairs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+      gap: 16px 20px;
+      margin-top: 16px;
+    }
+    .dutching-pair {
+      min-width: 0;
+    }
+    .dutching-setting {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .dutching-setting-value,
+    .dutching-result-value {
+      display: block;
+      margin-top: 4px;
+    }
+    .dutching-result {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #e8e1d6;
+    }
+    .dutching-result > strong {
+      font-weight: 600;
+    }
+    .dutching-result-value {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .simulation-panel h4.purchase-breakdown-title {
+      margin: 22px 0 10px;
+      font-size: 1rem;
+    }
+    .prediction-table thead th,
+    .purchase-breakdown-table thead th,
+    .result-table thead th {
+      background: #faf8f3;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .simulation-secondary-metrics {
+      margin-top: 10px;
+    }
+    @media (min-width: 900px) {
+      .race-meta-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      .race-meta-spacer { display: block; }
+      .simulation-primary-metrics {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .dutching-pairs {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
+    .result-panel h4 {
+      margin: 28px 0 10px;
+    }
+    #custom-dutching-evaluations h3 {
+      margin: 28px 0 10px;
+    }
+    .simulation-details {
+      margin-top: 24px;
+    }
+    .simulation-details h4 {
+      margin-top: 20px;
+    }
+    .simulation-details summary {
+      color: var(--accent);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .result-section {
+      margin-top: 40px;
+    }
+    .result-section-title {
+      margin-bottom: 18px;
+    }
+    .result-section .result-panel:last-child { margin-bottom: 0; }
+    table tbody tr.simulation-selected { background: #fff6dc; }
+    .rank-prediction-top {
+      color: #8A5A00;
+      font-weight: 700;
+    }
+    .rank-result-winner {
+      color: #315b78;
+      font-weight: 700;
+    }
+    .rank-prediction-hit {
+      color: #2f6b63;
+      font-weight: 700;
+    }
+    .result-comparison-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .hit-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid #b8d1c0;
+      border-radius: 999px;
+      background: #e3f0e7;
+      color: #2f6b63;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .comparison-up {
+      color: #2f6b63;
+    }
+    .comparison-neutral { color: #5f6870; }
+    .comparison-down {
+      color: #8a5148;
+    }
+    .result-table .comparison-cell { white-space: nowrap; }
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) {
+      main { padding: 20px 12px 40px; }
+      .panel { padding: 15px; }
+      table { font-size: 13px; }
+      th, td { padding: 8px 7px; }
+      .horse-name { min-width: 7.5em; }
+      .table-scroll-hint {
+        display: block;
+        margin: 0 0 6px;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: right;
+      }
+      .result-section {
+        margin-top: 28px;
+      }
+      .result-method-content > .ticket-tabs { margin-top: 24px; }
+      .simulation-panel h4,
+      .result-panel h4 {
+        margin-top: 24px;
+        margin-bottom: 8px;
+      }
+      #custom-dutching-evaluations h3 {
+        margin-top: 24px;
+        margin-bottom: 8px;
+      }
+      .prediction-section.has-ai-tabs .prediction-method-content,
+      .simulation-section.has-ai-tabs .simulation-method-content,
+      .result-section.has-ai-tabs .result-method-content {
+        padding: 12px;
+      }
+      .simulation-method-content > .simulation-panel + .simulation-panel {
+        margin-top: 20px;
+      }
+      #custom-simulator {
+        margin-top: 24px;
+      }
+      .tooltip-content {
+        bottom: 12px;
+        width: calc(100vw - 24px);
+      }
+    }
+
+  </style>
+</head>
+<body>
+
+  <main>
+    <div class="panel">
+      <div class="page-badges">
+        <span class="ai-badge">gpt-6.1-sol</span>
+        <span class="status status-prediction">直前予想公開</span>
+      </div>
+      <h1>中山 11R ターコイズS <span class="race-grade race-grade-g3">G3</span></h1>
+      <h2>レース基本情報</h2>
+      <div class="meta race-meta-grid">
+        <div><strong>日付</strong><br>2026-12-19</div>
+        <div><strong>発走</strong><br>15:45</div>
+        <div><strong>コース</strong><br>芝1600m</div>
+        <div><strong>馬場</strong><br>-</div>
+        <div><strong>天候</strong><br>-</div>
+        <div class="race-meta-spacer" aria-hidden="true"></div>
+        <div class="race-meta-spacer" aria-hidden="true"></div>
+        <div><strong>頭数</strong><br>16頭</div>
+        <div><strong>条件</strong><br>３歳以上・牝</div>
+        <div><strong>負担重量</strong><br>ハンデ</div>
+      </div>
+      <p class="small race-info-time">情報時点 2026-12-19 15:00</p>
+      <p class="small">
+        <a href="../../index.html">一覧へ戻る</a>
+        
+        
+         / <a href="https://race.netkeiba.com/race/shutuba.html?race_id=202606050511">netkeiba</a>
+      </p>
+    </div>
+
+    
+    <div class="panel prediction-section">
+      <h2>予想比較</h2>
+      
+      
+      <div class="ai-method-panel prediction-method-content" id="prediction-general" role="tabpanel" data-ai-panel data-ai-method="general">
+        
+        <h3>総合AI予想</h3>
+        
+        <p class="small prediction-description">過去成績や今回のレース条件、市場評価などを総合して1着確率を推定しています。</p>
+        
+        
+        <p class="small used-odds">使用オッズ: 14:40時点（単勝オッズ・人気はこの時点の値です）</p>
+        
+        
+        <p class="table-scroll-hint">表は横にスクロールできます</p>
+<div class="table-scroll">
+          <table class="prediction-table" data-sortable>
+            <thead>
+              <tr>
+                <th class="nowrap" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="0" data-sort-type="number" data-sort-first="ascending">
+    馬番 <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="horse-name" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="1" data-sort-type="text" data-sort-first="ascending">
+    馬名 <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="nowrap" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="2" data-sort-type="text" data-sort-first="ascending">
+    騎手 <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="nowrap" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="3" data-sort-type="number" data-sort-first="descending">
+    1着確率 <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="nowrap" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="4" data-sort-type="number" data-sort-first="ascending">
+    予想順位 <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="nowrap" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="5" data-sort-type="number" data-sort-first="ascending">
+    単勝オッズ <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="nowrap" aria-sort="none">
+  <button type="button" class="sort-button" data-sort-column="6" data-sort-type="number" data-sort-first="ascending">
+    人気 <span class="sort-indicator" aria-hidden="true">↕</span>
+  </button>
+</th>
+                <th class="reason-cell">理由</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="1">1</td>
+                <td class="horse-name">ミアネーロ</td>
+                <td class="nowrap">マーカンド</td>
+                <td class="nowrap" data-sort-value="0.075">7.5%</td>
+                <td class="nowrap" data-sort-value="3">3位</td>
+                <td class="nowrap" data-sort-value="15.0">15.0</td>
+                <td class="nowrap" data-sort-value="5">5</td>
+                <td class="reason-cell">近3走は芝1800mの重賞・OPで僅差好走。中山6戦2勝も支えとなるが、1600mの近走内容では上位2頭に譲る。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="2">2</td>
+                <td class="horse-name">エリカエクスプレス</td>
+                <td class="nowrap">武豊</td>
+                <td class="nowrap" data-sort-value="0.18">18.0%</td>
+                <td class="nowrap" data-sort-value="2">2位</td>
+                <td class="nowrap" data-sort-value="4.8">4.8</td>
+                <td class="nowrap" data-sort-value="2">2</td>
+                <td class="reason-cell">1600mのG1で0.5秒差、近走重賞も僅差で能力上位。内枠から先行できる一方、先手候補が複数で競り合いが課題。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="3">3</td>
+                <td class="horse-name">ワイドラトゥール</td>
+                <td class="nowrap">荻野極</td>
+                <td class="nowrap" data-sort-value="0.011">1.1%</td>
+                <td class="nowrap" data-sort-value="15">15位</td>
+                <td class="nowrap" data-sort-value="100.2">100.2</td>
+                <td class="nowrap" data-sort-value="16">16</td>
+                <td class="reason-cell">1400m重賞では僅差の実績があるが、1600mの近2戦はG1でも着差が大きい。後方からの差し切りには展開の助けが必要。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="4">4</td>
+                <td class="horse-name">タイセイボーグ</td>
+                <td class="nowrap">西村淳</td>
+                <td class="nowrap" data-sort-value="0.07">7.0%</td>
+                <td class="nowrap" data-sort-value="5">5位</td>
+                <td class="nowrap" data-sort-value="12.4">12.4</td>
+                <td class="nowrap" data-sort-value="4">4</td>
+                <td class="reason-cell">1600mのG2勝ちとG1で0.3秒差の実績は上位。54kgで得意距離へ戻るが、秋2戦の大敗から復調の不確実性が残る。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="5">5</td>
+                <td class="horse-name">ランフォーヴァウ</td>
+                <td class="nowrap">石川</td>
+                <td class="nowrap" data-sort-value="0.017">1.7%</td>
+                <td class="nowrap" data-sort-value="13">13位</td>
+                <td class="nowrap" data-sort-value="62.0">62.0</td>
+                <td class="nowrap" data-sort-value="14">14</td>
+                <td class="reason-cell">前走G2は先行して0.3秒差で、54kgも好材料。ただし中山1600mのリステッドでは0.5秒差6着で、上位勢ほどの裏付けはない。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="6">6</td>
+                <td class="horse-name">リラボニート</td>
+                <td class="nowrap">丹内</td>
+                <td class="nowrap" data-sort-value="0.018">1.8%</td>
+                <td class="nowrap" data-sort-value="12">12位</td>
+                <td class="nowrap" data-sort-value="34.5">34.5</td>
+                <td class="nowrap" data-sort-value="10">10</td>
+                <td class="reason-cell">1600mのリステッドで僅差3着はあるが、近2走のG3はともに0.8秒差。105日ぶりで、重賞上位勢を逆転する根拠は弱め。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="7">7</td>
+                <td class="horse-name">サキドリトッケン</td>
+                <td class="nowrap">永野猛</td>
+                <td class="nowrap" data-sort-value="0.003">0.3%</td>
+                <td class="nowrap" data-sort-value="16">16位</td>
+                <td class="nowrap" data-sort-value="89.2">89.2</td>
+                <td class="nowrap" data-sort-value="15">15</td>
+                <td class="reason-cell">地方ダートでは好走し51kgも有利だが、芝は集計上1戦11着。今回の芝重賞で通用する裏付けが乏しく、不確実性が大きい。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="8">8</td>
+                <td class="horse-name">セフィロ</td>
+                <td class="nowrap">三浦</td>
+                <td class="nowrap" data-sort-value="0.05">5.0%</td>
+                <td class="nowrap" data-sort-value="7">7位</td>
+                <td class="nowrap" data-sort-value="34.7">34.7</td>
+                <td class="nowrap" data-sort-value="11">11</td>
+                <td class="reason-cell">1400mのG2で着差なし2着、前走も鋭く追い込み3着。1600mでも0.5秒差があり延長は対応範囲だが、位置取りに左右される。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="9">9</td>
+                <td class="horse-name">ナムラコスモス</td>
+                <td class="nowrap">田口</td>
+                <td class="nowrap" data-sort-value="0.023">2.3%</td>
+                <td class="nowrap" data-sort-value="11">11位</td>
+                <td class="nowrap" data-sort-value="39.9">39.9</td>
+                <td class="nowrap" data-sort-value="12">12</td>
+                <td class="reason-cell">春の1600mでG2着差なし2着、G1も0.6秒差。53kgで巻き返す余地はあるが、近2走の大敗からタイセイボーグより評価を下げる。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="10">10</td>
+                <td class="horse-name">マピュース</td>
+                <td class="nowrap">戸崎圭</td>
+                <td class="nowrap" data-sort-value="0.035">3.5%</td>
+                <td class="nowrap" data-sort-value="10">10位</td>
+                <td class="nowrap" data-sort-value="24.8">24.8</td>
+                <td class="nowrap" data-sort-value="9">9</td>
+                <td class="reason-cell">芝のG1で0.7秒差、G3で0.3秒差と通用する材料はある。ダート近2走の敗戦は割り引くが、芝でも上位馬を上回る内容は不足。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="11">11</td>
+                <td class="horse-name">ウイントワイライト</td>
+                <td class="nowrap">横山典</td>
+                <td class="nowrap" data-sort-value="0.036">3.6%</td>
+                <td class="nowrap" data-sort-value="9">9位</td>
+                <td class="nowrap" data-sort-value="23.3">23.3</td>
+                <td class="nowrap" data-sort-value="8">8</td>
+                <td class="reason-cell">53kgでG3を2着した実績があり、今回の斤量は魅力。近2走は後方から届いておらず、近況の安定性でミアネーロに劣る。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="12">12</td>
+                <td class="horse-name rank-prediction-top">ジョイフルニュース</td>
+                <td class="nowrap">ルメール</td>
+                <td class="nowrap" data-sort-value="0.285">28.5%</td>
+                <td class="nowrap rank-prediction-top" data-sort-value="1">1位</td>
+                <td class="nowrap" data-sort-value="2.1">2.1</td>
+                <td class="nowrap" data-sort-value="1">1</td>
+                <td class="reason-cell">中山4戦3勝で全て3着以内、同距離リステッドも着差なし2着。重賞でも僅差を維持し最上位評価だが、能力差は決定的ではない。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="13">13</td>
+                <td class="horse-name">ドロップオブライト</td>
+                <td class="nowrap">岩田康</td>
+                <td class="nowrap" data-sort-value="0.06">6.0%</td>
+                <td class="nowrap" data-sort-value="6">6位</td>
+                <td class="nowrap" data-sort-value="16.8">16.8</td>
+                <td class="nowrap" data-sort-value="6">6</td>
+                <td class="reason-cell">前走は今回と同じ中山1600mのG3で56.5kgを背負い0.2秒差3着。条件実績は強いが、105日ぶりと重い斤量で上位評価を抑える。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="14">14</td>
+                <td class="horse-name">マスターソアラ</td>
+                <td class="nowrap">大野</td>
+                <td class="nowrap" data-sort-value="0.075">7.5%</td>
+                <td class="nowrap" data-sort-value="4">4位</td>
+                <td class="nowrap" data-sort-value="10.9">10.9</td>
+                <td class="nowrap" data-sort-value="3">3</td>
+                <td class="reason-cell">秋に中山2000mのG2を勝ち、直近の内容ではタイセイボーグを上回る。1600m重賞も0.6秒差だが、4戦のキャリアで評価幅は残る。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="15">15</td>
+                <td class="horse-name">ワタシマツワ</td>
+                <td class="nowrap">小林美</td>
+                <td class="nowrap" data-sort-value="0.016">1.6%</td>
+                <td class="nowrap" data-sort-value="14">14位</td>
+                <td class="nowrap" data-sort-value="41.4">41.4</td>
+                <td class="nowrap" data-sort-value="13">13</td>
+                <td class="reason-cell">1500mで連勝した成長と53kgは評価できる。前走G2は先行して1.1秒差で、今回は外枠から先手候補との位置争いも課題。</td>
+              </tr>
+              
+              <tr>
+                <td class="nowrap" data-sort-value="16">16</td>
+                <td class="horse-name">ルージュソリテール</td>
+                <td class="nowrap">横山武</td>
+                <td class="nowrap" data-sort-value="0.046">4.6%</td>
+                <td class="nowrap" data-sort-value="8">8位</td>
+                <td class="nowrap" data-sort-value="20.4">20.4</td>
+                <td class="nowrap" data-sort-value="7">7</td>
+                <td class="reason-cell">1600mのG2で0.2秒差3着があり、1800mから戻る今回は見直せる。54kgも好材料だが、大外枠と近3走の内容から上位勢には及ばない。</td>
+              </tr>
+              
+            </tbody>
+          </table>
+        </div>
+        <p><strong>総括:</strong> 中山芝1600mの実績と重賞での着差を重視。馬場・天候は未提示で、先行馬同士の競り合いも不確実性として考慮した。</p>
+        
+      </div>
+      
+    </div>
+
+    <section class="simulation-section">
+      <h2 class="simulation-section-title">購入シミュレーション</h2>
+
+      
+      
+      
+      
+      
+      
+      
+      <div class="ai-method-panel simulation-method-content panel" id="simulation-general" role="tabpanel" data-ai-panel data-ai-method="general">
+      <div class="ai-method-tabs ticket-tabs" role="tablist" aria-label="シミュレーションの券種">
+  <button type="button" class="ai-method-tab" role="tab" data-ticket-tab="win" aria-controls="purchase-general-win" aria-selected="true" tabindex="0">単勝</button>
+  <button type="button" class="ai-method-tab" role="tab" data-ticket-tab="quinella" aria-controls="purchase-general-quinella" aria-selected="false" tabindex="-1">馬連</button>
+</div>
+      <div id="purchase-general-win" data-ticket-panel="win" role="tabpanel">
+    <div class="panel simulation-panel">
+      <h3><span class="term-with-tooltip"><span>予算配分方式</span><span class="term-tooltip" data-term-key="dutching_method">
+  <button type="button" class="tooltip-trigger" aria-label="予算配分方式: 1着確率の上位から1頭〜最大対象頭数までを候補として評価し、予算を的中時の払戻額が近くなるよう配分します。最低カバー確率・最低グループ期待値・最低利益率を満たす候補の中から、グループ期待値を優先して採用する方式です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率の上位から1頭〜最大対象頭数までを候補として評価し、予算を的中時の払戻額が近くなるよう配分します。最低カバー確率・最低グループ期待値・最低利益率を満たす候補の中から、グループ期待値を優先して採用する方式です。</span>
+</span></span></h3>
+      <p class="small">設定条件を満たす候補の中から、レース内で相対的に評価が高い購入配分を表示しています。期待値1.0以上や利益を保証するものではありません。</p>
+      
+      
+      
+<div class="dutching-pairs" aria-label="設定条件と購入結果">
+  <div class="dutching-pair">
+    <div class="dutching-setting"><strong>予算</strong><span class="dutching-setting-value">3000円</span></div>
+    <div class="dutching-result"><strong>合計購入額</strong><span class="dutching-result-value">3000円</span></div>
+  </div>
+  <div class="dutching-pair">
+    <div class="dutching-setting"><strong>最大対象頭数</strong><span class="dutching-setting-value">5頭</span></div>
+    <div class="dutching-result"><strong>購入対象頭数</strong><span class="dutching-result-value">3頭</span></div>
+  </div>
+  <div class="dutching-pair">
+    <div class="dutching-setting"><strong><span class="term-with-tooltip"><span>最低カバー確率</span><span class="term-tooltip" data-term-key="min_coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="最低カバー確率: 購入候補として採用するために必要な、選択馬の1着確率合計の最低値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">購入候補として採用するために必要な、選択馬の1着確率合計の最低値です。</span>
+</span></span></strong><span class="dutching-setting-value">40.00%</span></div>
+    <div class="dutching-result"><strong><span class="term-with-tooltip"><span>カバー確率</span><span class="term-tooltip" data-term-key="coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="カバー確率: 実際に採用された選択馬の1着確率を合計した値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">実際に採用された選択馬の1着確率を合計した値です。</span>
+</span></span></strong><span class="dutching-result-value">54.00%</span></div>
+  </div>
+  <div class="dutching-pair">
+    <div class="dutching-setting"><strong><span class="term-with-tooltip"><span>最低グループ期待値</span><span class="term-tooltip" data-term-key="min_group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="最低グループ期待値: 購入候補として採用するために必要な、最低グループ期待値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">購入候補として採用するために必要な、最低グループ期待値です。</span>
+</span></span></strong><span class="dutching-setting-value">0.700</span></div>
+    <div class="dutching-result"><strong><span class="term-with-tooltip"><span>グループ期待値</span><span class="term-tooltip" data-term-key="group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="グループ期待値: 選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。</span>
+</span></span></strong><span class="dutching-result-value">0.722</span></div>
+  </div>
+  <div class="dutching-pair">
+    <div class="dutching-setting"><strong><span class="term-with-tooltip"><span>最低利益率</span><span class="term-tooltip" data-term-key="min_profit_rate">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益率: 最も払戻額が低い選択馬が的中した場合でも確保したい、合計購入額に対する最低利益率です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">最も払戻額が低い選択馬が的中した場合でも確保したい、合計購入額に対する最低利益率です。</span>
+</span></span></strong><span class="dutching-setting-value">20%</span></div>
+    <div class="dutching-result"><strong><span class="term-with-tooltip"><span>最低利益</span><span class="term-tooltip" data-term-key="minimum_profit">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益: 選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。</span>
+</span></span></strong><span class="dutching-result-value">840円</span></div>
+  </div>
+</div>
+       <h4 class="purchase-breakdown-title">購入内訳</h4>
+
+<div class="table-scroll">
+<table class="simulation-table purchase-breakdown-table">
+  <thead><tr><th class="nowrap">馬番</th><th class="nowrap">1着確率</th><th class="nowrap">単勝オッズ</th><th class="nowrap">購入額</th><th class="nowrap">的中時払戻額</th><th class="nowrap">的中時利益</th></tr></thead>
+  <tbody><tr>
+    <td class="nowrap">12</td>
+    <td class="nowrap">28.50%</td>
+    <td class="nowrap">2.1</td>
+    
+    <td class="nowrap">1900円</td>
+    <td class="nowrap">3990円</td>
+    <td class="nowrap">990円</td>
+  </tr><tr>
+    <td class="nowrap">2</td>
+    <td class="nowrap">18.00%</td>
+    <td class="nowrap">4.8</td>
+    
+    <td class="nowrap">800円</td>
+    <td class="nowrap">3840円</td>
+    <td class="nowrap">840円</td>
+  </tr><tr>
+    <td class="nowrap">1</td>
+    <td class="nowrap">7.50%</td>
+    <td class="nowrap">15.0</td>
+    
+    <td class="nowrap">300円</td>
+    <td class="nowrap">4500円</td>
+    <td class="nowrap">1500円</td>
+  </tr></tbody>
+</table>
+</div>
+       
+      <details class="simulation-details">
+  <summary>頭数別比較の詳細を見る</summary>
+  <h4>頭数別比較</h4>
+  <p class="table-scroll-hint">表は横にスクロールできます</p>
+<div class="table-scroll">
+  <table class="evaluation-table">
+    <thead><tr><th class="nowrap">頭数</th><th class="comparison-target-cell nowrap">対象馬番</th><th class="nowrap"><span class="term-with-tooltip"><span>カバー確率</span><span class="term-tooltip" data-term-key="coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="カバー確率: 実際に採用された選択馬の1着確率を合計した値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">実際に採用された選択馬の1着確率を合計した値です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>グループ期待値</span><span class="term-tooltip" data-term-key="group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="グループ期待値: 選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>最低払戻額</span><span class="term-tooltip" data-term-key="minimum_payout">
+  <button type="button" class="tooltip-trigger" aria-label="最低払戻額: 選択した馬のうち、最も払戻額が低い馬が的中した場合の払戻額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択した馬のうち、最も払戻額が低い馬が的中した場合の払戻額です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>最低利益</span><span class="term-tooltip" data-term-key="minimum_profit">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益: 選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。</span>
+</span></span></th><th class="nowrap">判定</th><th class="rejection-reason-cell">除外理由</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="nowrap">1</td>
+        <td class="comparison-target-cell nowrap">12</td>
+        <td class="nowrap">28.50%</td>
+        <td class="nowrap">0.599</td>
+        <td class="nowrap">6300円</td>
+        <td class="nowrap">3300円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">2</td>
+        <td class="comparison-target-cell nowrap">12, 2</td>
+        <td class="nowrap">46.50%</td>
+        <td class="nowrap">0.678</td>
+        <td class="nowrap">4320円</td>
+        <td class="nowrap">1320円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr class="selected-row">
+        <td class="nowrap">3</td>
+        <td class="comparison-target-cell nowrap">12, 2, 1</td>
+        <td class="nowrap">54.00%</td>
+        <td class="nowrap">0.722</td>
+        <td class="nowrap">3840円</td>
+        <td class="nowrap">840円</td>
+        <td class="nowrap">採用</td>
+        <td class="rejection-reason-cell">-</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">4</td>
+        <td class="comparison-target-cell nowrap">12, 2, 1, 14</td>
+        <td class="nowrap">61.50%</td>
+        <td class="nowrap">0.742</td>
+        <td class="nowrap">3360円</td>
+        <td class="nowrap">360円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">最低利益率が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">5</td>
+        <td class="comparison-target-cell nowrap">12, 2, 1, 14, 4</td>
+        <td class="nowrap">68.50%</td>
+        <td class="nowrap">0.744</td>
+        <td class="nowrap">3000円</td>
+        <td class="nowrap">0円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">最低利益率が最低基準未満</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+      
+    </div>
+
+    <div class="panel simulation-panel value-simulation-panel">
+      <h3><span class="term-with-tooltip"><span>期待値重視方式</span><span class="term-tooltip" data-term-key="value_method">
+  <button type="button" class="tooltip-trigger" aria-label="期待値重視方式: AIが推定した1着確率と単勝オッズから各馬の期待値を計算し、最低期待値を満たす馬についてKelly基準で予算に対する購入割合を算出する方式です。Kelly係数で購入割合を抑え、購入単位未満の金額は購入対象から除外します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">AIが推定した1着確率と単勝オッズから各馬の期待値を計算し、最低期待値を満たす馬についてKelly基準で予算に対する購入割合を算出する方式です。Kelly係数で購入割合を抑え、購入単位未満の金額は購入対象から除外します。</span>
+</span></span></h3>
+       
+       <h4 class="simulation-block-title">設定条件</h4>
+<div class="metric-grid">
+  <div><strong>予算</strong><br>3000円</div>
+  <div><strong><span class="term-with-tooltip"><span>最低期待値</span><span class="term-tooltip" data-term-key="minimum_ev">
+  <button type="button" class="tooltip-trigger" aria-label="最低期待値: 1着確率と単勝オッズから計算した期待値について、購入対象とする最低ラインです。1.0が損益分岐の目安です。1.0未満も入力できますが、Kelly基準で購入割合が0以下になる馬には購入額を割り当てません。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率と単勝オッズから計算した期待値について、購入対象とする最低ラインです。1.0が損益分岐の目安です。1.0未満も入力できますが、Kelly基準で購入割合が0以下になる馬には購入額を割り当てません。</span>
+</span></span></strong><br>1.0</div>
+  <div><strong><span class="term-with-tooltip"><span>Kelly係数</span><span class="term-tooltip" data-term-key="kelly_fraction">
+  <button type="button" class="tooltip-trigger" aria-label="Kelly係数: Kelly基準は、1着確率とオッズから、資金を長期的に効率よく増やすための購入割合を算出する方法です。Kelly係数は、その算出額を実際に何割使うかを示します。0.5なら算出額の半分を使用する「ハーフケリー」、0.25なら4分の1を使用する「クォーターケリー」です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">Kelly基準は、1着確率とオッズから、資金を長期的に効率よく増やすための購入割合を算出する方法です。Kelly係数は、その算出額を実際に何割使うかを示します。0.5なら算出額の半分を使用する「ハーフケリー」、0.25なら4分の1を使用する「クォーターケリー」です。</span>
+</span></span></strong><br>0.75</div>
+</div>
+       <div class="simulator-summary value-purchase-result" data-purchase-state="no-purchase">
+  <span><strong>判定:</strong> 購入なし</span>
+  <span><strong>合計購入額:</strong> 0円</span>
+  <span><strong>未使用予算:</strong> 3000円</span>
+</div>
+       
+       <details class="simulation-details">
+         <summary>全馬期待値の詳細を見る</summary>
+         <h4>全馬期待値一覧</h4>
+         <p class="table-scroll-hint">表は横にスクロールできます</p>
+<div class="table-scroll">
+           <table class="value-detail-table">
+           <thead><tr><th class="nowrap">期待値順位</th><th class="nowrap">馬番</th><th class="horse-name">馬名</th><th class="nowrap">1着確率</th><th class="nowrap">単勝オッズ</th><th class="nowrap"><span class="term-with-tooltip"><span>期待値</span><span class="term-tooltip" data-term-key="ev">
+  <button type="button" class="tooltip-trigger" aria-label="期待値: 1着確率×単勝オッズで計算する期待値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率×単勝オッズで計算する期待値です。1.0が損益分岐の目安です。</span>
+</span></span></th><th class="nowrap">期待値基準</th><th class="nowrap"><span class="term-with-tooltip"><span>Full Kelly</span><span class="term-tooltip" data-term-key="full_kelly">
+  <button type="button" class="tooltip-trigger" aria-label="Full Kelly: 1着確率と単勝オッズからKelly基準で算出した、予算に対する購入割合です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率と単勝オッズからKelly基準で算出した、予算に対する購入割合です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>適用Kelly</span><span class="term-tooltip" data-term-key="applied_kelly">
+  <button type="button" class="tooltip-trigger" aria-label="適用Kelly: Full KellyへKelly係数を掛けた、実際のシミュレーションで使用する購入割合です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">Full KellyへKelly係数を掛けた、実際のシミュレーションで使用する購入割合です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>理論購入額</span><span class="term-tooltip" data-term-key="theoretical_stake">
+  <button type="button" class="tooltip-trigger" aria-label="理論購入額: 現在の予算に適用Kellyを掛けた、購入単位へ丸める前の購入額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">現在の予算に適用Kellyを掛けた、購入単位へ丸める前の購入額です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>100円購入に必要な最低予算</span><span class="term-tooltip" data-term-key="minimum_budget">
+  <button type="button" class="tooltip-trigger" aria-label="100円購入に必要な最低予算: 現在の設定条件で、購入額が初めて1購入単位以上になる予算です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">現在の設定条件で、購入額が初めて1購入単位以上になる予算です。</span>
+</span></span></th><th class="nowrap">購入判定</th></tr></thead>
+           <tbody>
+             
+             <tr class="ev-above-threshold">
+               <td class="nowrap">1位</td>
+               <td class="nowrap">8</td>
+               <td class="horse-name">セフィロ</td>
+               <td class="nowrap">5.00%</td>
+               <td class="nowrap">34.7</td>
+               <td class="nowrap">1.735</td>
+               <td class="nowrap">基準以上</td>
+               <td class="nowrap">2.1810%</td>
+               <td class="nowrap">1.6358%</td>
+               <td class="nowrap">49.07円</td>
+               <td class="nowrap">約6,114円</td>
+               <td class="nowrap">購入単位未満</td>
+             </tr>
+             
+             <tr class="ev-above-threshold">
+               <td class="nowrap">2位</td>
+               <td class="nowrap">1</td>
+               <td class="horse-name">ミアネーロ</td>
+               <td class="nowrap">7.50%</td>
+               <td class="nowrap">15.0</td>
+               <td class="nowrap">1.125</td>
+               <td class="nowrap">基準以上</td>
+               <td class="nowrap">0.8929%</td>
+               <td class="nowrap">0.6696%</td>
+               <td class="nowrap">20.09円</td>
+               <td class="nowrap">約14,934円</td>
+               <td class="nowrap">購入単位未満</td>
+             </tr>
+             
+             <tr class="ev-above-threshold">
+               <td class="nowrap">3位</td>
+               <td class="nowrap">3</td>
+               <td class="horse-name">ワイドラトゥール</td>
+               <td class="nowrap">1.10%</td>
+               <td class="nowrap">100.2</td>
+               <td class="nowrap">1.102</td>
+               <td class="nowrap">基準以上</td>
+               <td class="nowrap">0.1030%</td>
+               <td class="nowrap">0.0773%</td>
+               <td class="nowrap">2.32円</td>
+               <td class="nowrap">約129,420円</td>
+               <td class="nowrap">購入単位未満</td>
+             </tr>
+             
+             <tr class="ev-above-threshold">
+               <td class="nowrap">4位</td>
+               <td class="nowrap">5</td>
+               <td class="horse-name">ランフォーヴァウ</td>
+               <td class="nowrap">1.70%</td>
+               <td class="nowrap">62.0</td>
+               <td class="nowrap">1.054</td>
+               <td class="nowrap">基準以上</td>
+               <td class="nowrap">0.0885%</td>
+               <td class="nowrap">0.0664%</td>
+               <td class="nowrap">1.99円</td>
+               <td class="nowrap">約150,618円</td>
+               <td class="nowrap">購入単位未満</td>
+             </tr>
+             
+             <tr class="ev-above-threshold">
+               <td class="nowrap">5位</td>
+               <td class="nowrap">13</td>
+               <td class="horse-name">ドロップオブライト</td>
+               <td class="nowrap">6.00%</td>
+               <td class="nowrap">16.8</td>
+               <td class="nowrap">1.008</td>
+               <td class="nowrap">基準以上</td>
+               <td class="nowrap">0.0506%</td>
+               <td class="nowrap">0.0380%</td>
+               <td class="nowrap">1.14円</td>
+               <td class="nowrap">約263,334円</td>
+               <td class="nowrap">購入単位未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">6位</td>
+               <td class="nowrap">16</td>
+               <td class="horse-name">ルージュソリテール</td>
+               <td class="nowrap">4.60%</td>
+               <td class="nowrap">20.4</td>
+               <td class="nowrap">0.938</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">7位</td>
+               <td class="nowrap">9</td>
+               <td class="horse-name">ナムラコスモス</td>
+               <td class="nowrap">2.30%</td>
+               <td class="nowrap">39.9</td>
+               <td class="nowrap">0.918</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">8位</td>
+               <td class="nowrap">4</td>
+               <td class="horse-name">タイセイボーグ</td>
+               <td class="nowrap">7.00%</td>
+               <td class="nowrap">12.4</td>
+               <td class="nowrap">0.868</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">9位</td>
+               <td class="nowrap">10</td>
+               <td class="horse-name">マピュース</td>
+               <td class="nowrap">3.50%</td>
+               <td class="nowrap">24.8</td>
+               <td class="nowrap">0.868</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">10位</td>
+               <td class="nowrap">2</td>
+               <td class="horse-name">エリカエクスプレス</td>
+               <td class="nowrap">18.00%</td>
+               <td class="nowrap">4.8</td>
+               <td class="nowrap">0.864</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">11位</td>
+               <td class="nowrap">11</td>
+               <td class="horse-name">ウイントワイライト</td>
+               <td class="nowrap">3.60%</td>
+               <td class="nowrap">23.3</td>
+               <td class="nowrap">0.839</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">12位</td>
+               <td class="nowrap">14</td>
+               <td class="horse-name">マスターソアラ</td>
+               <td class="nowrap">7.50%</td>
+               <td class="nowrap">10.9</td>
+               <td class="nowrap">0.818</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">13位</td>
+               <td class="nowrap">15</td>
+               <td class="horse-name">ワタシマツワ</td>
+               <td class="nowrap">1.60%</td>
+               <td class="nowrap">41.4</td>
+               <td class="nowrap">0.662</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">14位</td>
+               <td class="nowrap">6</td>
+               <td class="horse-name">リラボニート</td>
+               <td class="nowrap">1.80%</td>
+               <td class="nowrap">34.5</td>
+               <td class="nowrap">0.621</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">15位</td>
+               <td class="nowrap">12</td>
+               <td class="horse-name">ジョイフルニュース</td>
+               <td class="nowrap">28.50%</td>
+               <td class="nowrap">2.1</td>
+               <td class="nowrap">0.598</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+             <tr>
+               <td class="nowrap">16位</td>
+               <td class="nowrap">7</td>
+               <td class="horse-name">サキドリトッケン</td>
+               <td class="nowrap">0.30%</td>
+               <td class="nowrap">89.2</td>
+               <td class="nowrap">0.268</td>
+               <td class="nowrap">基準未満</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">0.0000%</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">-</td>
+               <td class="nowrap">期待値基準未満</td>
+             </tr>
+             
+           </tbody>
+           </table>
+         </div>
+       </details>
+      
+    </div>
+      </div>
+      <div id="purchase-general-quinella" data-ticket-panel="quinella" role="tabpanel" hidden>
+      
+<p class="small">馬連的中確率は各馬の1着確率から算出した、同着を考慮しない近似値です。λ=0.81</p>
+
+
+
+
+<div class="panel simulation-panel" data-quinella-method="dutching">
+  <h3 class="result-comparison-title"><span><span class="term-with-tooltip"><span>予算配分方式</span><span class="term-tooltip" data-term-key="dutching_method">
+  <button type="button" class="tooltip-trigger" aria-label="予算配分方式: 馬連的中確率の上位から1組〜最大対象組数までを候補として評価し、予算を的中時の払戻額が近くなるよう配分します。最低カバー確率・最低グループ期待値・最低利益率を満たす候補の中から、グループ期待値を優先して採用する方式です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">馬連的中確率の上位から1組〜最大対象組数までを候補として評価し、予算を的中時の払戻額が近くなるよう配分します。最低カバー確率・最低グループ期待値・最低利益率を満たす候補の中から、グループ期待値を優先して採用する方式です。</span>
+</span></span></span></h3>
+  
+    
+    
+    <h4 class="simulation-block-title simulation-result-title">購入結果</h4>
+<div class="metric-grid">
+  <div class="dutching-no-purchase"><strong>判定</strong><br>購入なし</div>
+  <div><strong>合計購入額</strong><br>0円</div>
+  <div><strong>未使用予算</strong><br>3000円</div>
+</div>
+    
+<h4 class="simulation-block-title">設定条件</h4>
+<div class="metric-grid simulation-primary-metrics">
+  <div><strong>予算</strong><br>3000円</div>
+  <div><strong><span class="term-with-tooltip"><span>最大対象組数</span><span class="term-tooltip" data-term-key="max_selection_count">
+  <button type="button" class="tooltip-trigger" aria-label="最大対象組数: 最大対象組数は馬連の購入候補として検討する組数の上限です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">最大対象組数は馬連の購入候補として検討する組数の上限です。</span>
+</span></span></strong><br>10組</div>
+  <div><strong><span class="term-with-tooltip"><span>最低カバー確率</span><span class="term-tooltip" data-term-key="min_coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="最低カバー確率: 購入候補として採用するために必要な、選択組の馬連的中確率合計の最低値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">購入候補として採用するために必要な、選択組の馬連的中確率合計の最低値です。</span>
+</span></span></strong><br>40.00%</div>
+  <div><strong><span class="term-with-tooltip"><span>最低グループ期待値</span><span class="term-tooltip" data-term-key="min_group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="最低グループ期待値: 購入候補として採用するために必要な、最低グループ期待値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">購入候補として採用するために必要な、最低グループ期待値です。</span>
+</span></span></strong><br>0.750</div>
+  <div><strong><span class="term-with-tooltip"><span>最低利益率</span><span class="term-tooltip" data-term-key="min_profit_rate">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益率: 最も払戻額が低い選択組が的中した場合でも確保したい、合計購入額に対する最低利益率です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">最も払戻額が低い選択組が的中した場合でも確保したい、合計購入額に対する最低利益率です。</span>
+</span></span></strong><br>20%</div>
+</div>
+    
+    
+    
+      <details class="simulation-details">
+  <summary>組数別比較の詳細を見る</summary>
+  
+  
+<div class="table-scroll">
+  <table class="evaluation-table">
+    <thead><tr><th class="nowrap">組数</th><th class="comparison-target-cell">対象ペア</th><th class="nowrap"><span class="term-with-tooltip"><span>カバー確率</span><span class="term-tooltip" data-term-key="coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="カバー確率: 実際に採用された選択組の馬連的中確率を合計した値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">実際に採用された選択組の馬連的中確率を合計した値です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>グループ期待値</span><span class="term-tooltip" data-term-key="group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="グループ期待値: 選択組それぞれの馬連的中確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択組それぞれの馬連的中確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>最低払戻額</span><span class="term-tooltip" data-term-key="minimum_payout">
+  <button type="button" class="tooltip-trigger" aria-label="最低払戻額: 選択した組のうち最も払戻額が低い組が的中した場合の払戻額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択した組のうち最も払戻額が低い組が的中した場合の払戻額です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>最低利益</span><span class="term-tooltip" data-term-key="minimum_profit">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益: 選択組のうち最も払戻額が低い組が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択組のうち最も払戻額が低い組が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。</span>
+</span></span></th><th class="nowrap">判定</th><th class="rejection-reason-cell">除外理由</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="nowrap">1</td>
+        <td class="comparison-target-cell">2-12</td>
+        <td class="nowrap">10.79%</td>
+        <td class="nowrap">0.669</td>
+        <td class="nowrap">18600円</td>
+        <td class="nowrap">15600円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">2</td>
+        <td class="comparison-target-cell">2-12, 1-12</td>
+        <td class="nowrap">15.55%</td>
+        <td class="nowrap">0.635</td>
+        <td class="nowrap">11900円</td>
+        <td class="nowrap">8900円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">3</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14</td>
+        <td class="nowrap">20.31%</td>
+        <td class="nowrap">0.603</td>
+        <td class="nowrap">8680円</td>
+        <td class="nowrap">5680円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">4</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12</td>
+        <td class="nowrap">24.78%</td>
+        <td class="nowrap">0.592</td>
+        <td class="nowrap">6820円</td>
+        <td class="nowrap">3820円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">5</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12, 12-13</td>
+        <td class="nowrap">28.67%</td>
+        <td class="nowrap">0.588</td>
+        <td class="nowrap">5680円</td>
+        <td class="nowrap">2680円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">6</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12, 12-13, 8-12</td>
+        <td class="nowrap">31.97%</td>
+        <td class="nowrap">0.611</td>
+        <td class="nowrap">5500円</td>
+        <td class="nowrap">2500円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">7</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12, 12-13, 8-12, 12-16</td>
+        <td class="nowrap">35.03%</td>
+        <td class="nowrap">0.610</td>
+        <td class="nowrap">4760円</td>
+        <td class="nowrap">1760円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">8</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12, 12-13, 8-12, 12-16, 1-2</td>
+        <td class="nowrap">37.99%</td>
+        <td class="nowrap">0.626</td>
+        <td class="nowrap">4340円</td>
+        <td class="nowrap">1340円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">カバー確率が最低基準未満、グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">9</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12, 12-13, 8-12, 12-16, 1-2, 2-14</td>
+        <td class="nowrap">40.95%</td>
+        <td class="nowrap">0.652</td>
+        <td class="nowrap">3840円</td>
+        <td class="nowrap">840円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">グループ期待値が最低基準未満</td>
+      </tr>
+    
+      <tr>
+        <td class="nowrap">10</td>
+        <td class="comparison-target-cell">2-12, 1-12, 12-14, 4-12, 12-13, 8-12, 12-16, 1-2, 2-14, 2-4</td>
+        <td class="nowrap">43.72%</td>
+        <td class="nowrap">0.660</td>
+        <td class="nowrap">3720円</td>
+        <td class="nowrap">720円</td>
+        <td class="nowrap">除外</td>
+        <td class="rejection-reason-cell">グループ期待値が最低基準未満</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</details>
+    
+  
+</div>
+
+
+
+<div class="panel simulation-panel" data-quinella-method="value">
+  <h3 class="result-comparison-title"><span>期待値重視方式</span></h3>
+  
+    
+    
+    <h4 class="simulation-block-title">設定条件</h4>
+<div class="metric-grid">
+  <div><strong>予算</strong><br>3000円</div>
+  <div><strong><span class="term-with-tooltip"><span>最低期待値</span><span class="term-tooltip" data-term-key="minimum_ev">
+  <button type="button" class="tooltip-trigger" aria-label="最低期待値: 馬連的中確率と馬連オッズから計算した期待値の最低ラインです。Kelly割合が0以下の組には購入額を割り当てません。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">馬連的中確率と馬連オッズから計算した期待値の最低ラインです。Kelly割合が0以下の組には購入額を割り当てません。</span>
+</span></span></strong><br>1.1</div>
+  <div><strong><span class="term-with-tooltip"><span>Kelly係数</span><span class="term-tooltip" data-term-key="kelly_fraction">
+  <button type="button" class="tooltip-trigger" aria-label="Kelly係数: Kelly基準で算出した購入割合を実際に何割使うかを示す係数です。0.5なら算出額の半分を使用します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">Kelly基準で算出した購入割合を実際に何割使うかを示す係数です。0.5なら算出額の半分を使用します。</span>
+</span></span></strong><br>0.8</div>
+</div>
+    <div class="simulator-summary value-purchase-result" data-purchase-state="no-purchase">
+  <span><strong>判定:</strong> 購入なし</span>
+  <span><strong>合計購入額:</strong> 0円</span>
+  <span><strong>未使用予算:</strong> 3000円</span>
+</div>
+    
+    
+    
+      
+      <details class="simulation-details"><summary>全ペア期待値の詳細を見る</summary>
+      
+<div class="table-scroll"><table class="evaluation-table">
+        <thead><tr><th>馬番ペア</th><th>馬連的中確率</th><th>馬連オッズ</th><th><span class="term-with-tooltip"><span>期待値</span><span class="term-tooltip" data-term-key="ev">
+  <button type="button" class="tooltip-trigger" aria-label="期待値: 馬連的中確率×馬連オッズで計算する期待値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">馬連的中確率×馬連オッズで計算する期待値です。1.0が損益分岐の目安です。</span>
+</span></span></th><th><span class="term-with-tooltip"><span>Full Kelly</span><span class="term-tooltip" data-term-key="full_kelly">
+  <button type="button" class="tooltip-trigger" aria-label="Full Kelly: 馬連的中確率と馬連オッズからKelly基準で算出した、予算に対する購入割合です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">馬連的中確率と馬連オッズからKelly基準で算出した、予算に対する購入割合です。</span>
+</span></span></th><th><span class="term-with-tooltip"><span>適用Kelly</span><span class="term-tooltip" data-term-key="applied_kelly">
+  <button type="button" class="tooltip-trigger" aria-label="適用Kelly: Full KellyにKelly係数を掛けた、実際のシミュレーションで使用する購入割合です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">Full KellyにKelly係数を掛けた、実際のシミュレーションで使用する購入割合です。</span>
+</span></span></th><th><span class="term-with-tooltip"><span>理論購入額</span><span class="term-tooltip" data-term-key="theoretical_stake">
+  <button type="button" class="tooltip-trigger" aria-label="理論購入額: 現在の予算に適用Kellyを掛けた、購入単位へ丸める前の購入額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">現在の予算に適用Kellyを掛けた、購入単位へ丸める前の購入額です。</span>
+</span></span></th><th>購入額</th></tr></thead><tbody>
+        <tr><td>8-10</td><td>0.43%</td><td>381.2</td><td>1.633</td><td>0.1664%</td><td>0.1331%</td><td>3.99円</td><td>0円</td></tr><tr><td>10-14</td><td>0.63%</td><td>259.9</td><td>1.631</td><td>0.2436%</td><td>0.1949%</td><td>5.85円</td><td>0円</td></tr><tr><td>2-8</td><td>2.04%</td><td>77.3</td><td>1.578</td><td>0.7581%</td><td>0.6065%</td><td>18.20円</td><td>0円</td></tr><tr><td>10-11</td><td>0.32%</td><td>471.8</td><td>1.489</td><td>0.1039%</td><td>0.0831%</td><td>2.49円</td><td>0円</td></tr><tr><td>5-14</td><td>0.33%</td><td>439.4</td><td>1.435</td><td>0.0992%</td><td>0.0794%</td><td>2.38円</td><td>0円</td></tr><tr><td>8-9</td><td>0.29%</td><td>477.6</td><td>1.394</td><td>0.0827%</td><td>0.0662%</td><td>1.98円</td><td>0円</td></tr><tr><td>10-15</td><td>0.15%</td><td>925.9</td><td>1.393</td><td>0.0425%</td><td>0.0340%</td><td>1.02円</td><td>0円</td></tr><tr><td>3-14</td><td>0.22%</td><td>627.8</td><td>1.390</td><td>0.0622%</td><td>0.0497%</td><td>1.49円</td><td>0円</td></tr><tr><td>8-15</td><td>0.21%</td><td>651.0</td><td>1.369</td><td>0.0567%</td><td>0.0454%</td><td>1.36円</td><td>0円</td></tr><tr><td>2-11</td><td>1.52%</td><td>87.4</td><td>1.326</td><td>0.3778%</td><td>0.3023%</td><td>9.07円</td><td>0円</td></tr><tr><td>5-8</td><td>0.22%</td><td>591.4</td><td>1.313</td><td>0.0530%</td><td>0.0424%</td><td>1.27円</td><td>0円</td></tr><tr><td>10-13</td><td>0.51%</td><td>258.4</td><td>1.313</td><td>0.1216%</td><td>0.0972%</td><td>2.92円</td><td>0円</td></tr><tr><td>8-14</td><td>0.87%</td><td>148.5</td><td>1.293</td><td>0.1984%</td><td>0.1587%</td><td>4.76円</td><td>0円</td></tr><tr><td>1-15</td><td>0.31%</td><td>413.5</td><td>1.279</td><td>0.0676%</td><td>0.0541%</td><td>1.62円</td><td>0円</td></tr><tr><td>4-8</td><td>0.82%</td><td>156.7</td><td>1.278</td><td>0.1785%</td><td>0.1428%</td><td>4.28円</td><td>0円</td></tr><tr><td>8-16</td><td>0.55%</td><td>230.6</td><td>1.271</td><td>0.1179%</td><td>0.0943%</td><td>2.83円</td><td>0円</td></tr><tr><td>2-3</td><td>0.53%</td><td>237.9</td><td>1.261</td><td>0.1100%</td><td>0.0880%</td><td>2.64円</td><td>0円</td></tr><tr><td>4-10</td><td>0.59%</td><td>210.3</td><td>1.236</td><td>0.1127%</td><td>0.0902%</td><td>2.71円</td><td>0円</td></tr><tr><td>8-11</td><td>0.44%</td><td>280.7</td><td>1.234</td><td>0.0835%</td><td>0.0668%</td><td>2.00円</td><td>0円</td></tr><tr><td>1-8</td><td>0.87%</td><td>140.7</td><td>1.225</td><td>0.1608%</td><td>0.1287%</td><td>3.86円</td><td>0円</td></tr><tr><td>2-15</td><td>0.74%</td><td>162.7</td><td>1.199</td><td>0.1232%</td><td>0.0986%</td><td>2.96円</td><td>0円</td></tr><tr><td>10-16</td><td>0.40%</td><td>302.2</td><td>1.197</td><td>0.0655%</td><td>0.0524%</td><td>1.57円</td><td>0円</td></tr><tr><td>1-10</td><td>0.63%</td><td>189.9</td><td>1.192</td><td>0.1014%</td><td>0.0811%</td><td>2.43円</td><td>0円</td></tr><tr><td>5-11</td><td>0.16%</td><td>714.8</td><td>1.166</td><td>0.0233%</td><td>0.0186%</td><td>0.56円</td><td>0円</td></tr><tr><td>13-15</td><td>0.25%</td><td>458.3</td><td>1.145</td><td>0.0317%</td><td>0.0254%</td><td>0.76円</td><td>0円</td></tr><tr><td>2-10</td><td>1.48%</td><td>77.1</td><td>1.141</td><td>0.1851%</td><td>0.1481%</td><td>4.44円</td><td>0円</td></tr><tr><td>5-16</td><td>0.21%</td><td>549.7</td><td>1.128</td><td>0.0234%</td><td>0.0187%</td><td>0.56円</td><td>0円</td></tr><tr><td>3-10</td><td>0.11%</td><td>1045.6</td><td>1.122</td><td>0.0117%</td><td>0.0093%</td><td>0.28円</td><td>0円</td></tr><tr><td>3-13</td><td>0.18%</td><td>618.7</td><td>1.105</td><td>0.0170%</td><td>0.0136%</td><td>0.41円</td><td>0円</td></tr><tr><td>3-16</td><td>0.14%</td><td>784.7</td><td>1.089</td><td>0.0113%</td><td>0.0091%</td><td>-円</td><td>0円</td></tr><tr><td>8-13</td><td>0.71%</td><td>152.3</td><td>1.075</td><td>0.0493%</td><td>0.0395%</td><td>-円</td><td>0円</td></tr><tr><td>5-13</td><td>0.26%</td><td>406.1</td><td>1.072</td><td>0.0177%</td><td>0.0141%</td><td>-円</td><td>0円</td></tr><tr><td>4-5</td><td>0.31%</td><td>349.4</td><td>1.068</td><td>0.0195%</td><td>0.0156%</td><td>-円</td><td>0円</td></tr><tr><td>1-16</td><td>0.81%</td><td>130.5</td><td>1.052</td><td>0.0401%</td><td>0.0320%</td><td>-円</td><td>0円</td></tr><tr><td>1-5</td><td>0.33%</td><td>322.0</td><td>1.052</td><td>0.0161%</td><td>0.0129%</td><td>-円</td><td>0円</td></tr><tr><td>2-5</td><td>0.78%</td><td>135.1</td><td>1.051</td><td>0.0378%</td><td>0.0302%</td><td>-円</td><td>0円</td></tr><tr><td>1-11</td><td>0.64%</td><td>162.3</td><td>1.045</td><td>0.0278%</td><td>0.0223%</td><td>-円</td><td>0円</td></tr><tr><td>2-9</td><td>1.02%</td><td>101.9</td><td>1.036</td><td>0.0358%</td><td>0.0286%</td><td>-円</td><td>0円</td></tr><tr><td>6-8</td><td>0.23%</td><td>442.3</td><td>1.034</td><td>0.0077%</td><td>0.0062%</td><td>-円</td><td>0円</td></tr><tr><td>1-9</td><td>0.43%</td><td>240.5</td><td>1.031</td><td>0.0129%</td><td>0.0103%</td><td>-円</td><td>0円</td></tr><tr><td>5-10</td><td>0.16%</td><td>647.4</td><td>1.029</td><td>0.0045%</td><td>0.0036%</td><td>-円</td><td>0円</td></tr><tr><td>2-16</td><td>1.89%</td><td>54.0</td><td>1.022</td><td>0.0422%</td><td>0.0338%</td><td>-円</td><td>0円</td></tr><tr><td>4-15</td><td>0.29%</td><td>352.2</td><td>1.020</td><td>0.0056%</td><td>0.0045%</td><td>-円</td><td>0円</td></tr><tr><td>3-8</td><td>0.15%</td><td>678.9</td><td>1.019</td><td>0.0029%</td><td>0.0023%</td><td>-円</td><td>0円</td></tr><tr><td>9-13</td><td>0.35%</td><td>291.6</td><td>1.011</td><td>0.0037%</td><td>0.0030%</td><td>-円</td><td>0円</td></tr><tr><td>11-15</td><td>0.15%</td><td>652.6</td><td>1.008</td><td>0.0012%</td><td>0.0010%</td><td>-円</td><td>0円</td></tr><tr><td>14-16</td><td>0.81%</td><td>124.3</td><td>1.002</td><td>0.0015%</td><td>0.0012%</td><td>-円</td><td>0円</td></tr><tr><td>11-14</td><td>0.64%</td><td>153.3</td><td>0.987</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>11-16</td><td>0.41%</td><td>241.0</td><td>0.980</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-11</td><td>0.60%</td><td>161.2</td><td>0.972</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>2-14</td><td>2.96%</td><td>32.6</td><td>0.965</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>8-12</td><td>3.30%</td><td>28.5</td><td>0.940</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-12</td><td>0.87%</td><td>108.1</td><td>0.938</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-15</td><td>0.05%</td><td>1803.5</td><td>0.937</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-3</td><td>0.22%</td><td>421.8</td><td>0.934</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-4</td><td>0.21%</td><td>450.1</td><td>0.932</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>2-13</td><td>2.41%</td><td>38.5</td><td>0.928</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>5-12</td><td>1.27%</td><td>72.8</td><td>0.923</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>14-15</td><td>0.31%</td><td>295.7</td><td>0.915</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-13</td><td>1.03%</td><td>88.4</td><td>0.911</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-16</td><td>0.76%</td><td>120.5</td><td>0.910</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>9-10</td><td>0.21%</td><td>433.5</td><td>0.907</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-10</td><td>0.17%</td><td>540.8</td><td>0.905</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-14</td><td>0.34%</td><td>263.0</td><td>0.904</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>11-13</td><td>0.52%</td><td>173.0</td><td>0.902</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-14</td><td>1.27%</td><td>69.9</td><td>0.887</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>10-12</td><td>2.40%</td><td>36.9</td><td>0.885</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>9-16</td><td>0.27%</td><td>316.9</td><td>0.855</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-2</td><td>2.96%</td><td>28.2</td><td>0.834</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>2-6</td><td>0.82%</td><td>101.1</td><td>0.827</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>9-14</td><td>0.43%</td><td>191.2</td><td>0.820</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>9-11</td><td>0.21%</td><td>378.1</td><td>0.812</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-13</td><td>0.97%</td><td>82.4</td><td>0.796</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>13-14</td><td>1.03%</td><td>76.7</td><td>0.790</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>5-9</td><td>0.11%</td><td>705.6</td><td>0.760</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-11</td><td>0.11%</td><td>684.6</td><td>0.754</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>12-15</td><td>1.20%</td><td>62.5</td><td>0.752</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>11-12</td><td>2.46%</td><td>30.4</td><td>0.748</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-4</td><td>1.19%</td><td>62.6</td><td>0.745</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>13-16</td><td>0.65%</td><td>113.4</td><td>0.741</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-16</td><td>0.04%</td><td>1666.8</td><td>0.730</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>2-4</td><td>2.78%</td><td>26.1</td><td>0.725</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>2-7</td><td>0.17%</td><td>406.9</td><td>0.695</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>9-12</td><td>1.65%</td><td>41.1</td><td>0.680</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-11</td><td>0.17%</td><td>395.1</td><td>0.679</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-6</td><td>0.34%</td><td>195.3</td><td>0.671</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>2-12</td><td>10.79%</td><td>6.2</td><td>0.669</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-10</td><td>0.03%</td><td>1970.9</td><td>0.665</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-13</td><td>0.06%</td><td>1173.6</td><td>0.664</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-16</td><td>0.22%</td><td>305.1</td><td>0.659</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>5-15</td><td>0.08%</td><td>848.9</td><td>0.656</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>15-16</td><td>0.19%</td><td>333.7</td><td>0.648</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-6</td><td>0.32%</td><td>195.0</td><td>0.627</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-5</td><td>0.05%</td><td>1122.2</td><td>0.616</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-7</td><td>0.07%</td><td>866.2</td><td>0.609</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-9</td><td>0.07%</td><td>824.2</td><td>0.598</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>12-16</td><td>3.06%</td><td>19.2</td><td>0.588</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-9</td><td>0.11%</td><td>505.6</td><td>0.574</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-15</td><td>0.08%</td><td>705.0</td><td>0.574</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-14</td><td>0.07%</td><td>814.5</td><td>0.573</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-12</td><td>1.33%</td><td>42.8</td><td>0.571</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-12</td><td>0.28%</td><td>200.9</td><td>0.567</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>1-12</td><td>4.76%</td><td>11.9</td><td>0.566</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-14</td><td>1.19%</td><td>47.6</td><td>0.566</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-12</td><td>4.47%</td><td>12.4</td><td>0.554</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>12-13</td><td>3.89%</td><td>14.2</td><td>0.552</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-6</td><td>0.06%</td><td>940.3</td><td>0.544</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>9-15</td><td>0.10%</td><td>532.0</td><td>0.542</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>12-14</td><td>4.76%</td><td>11.0</td><td>0.524</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-9</td><td>0.40%</td><td>129.2</td><td>0.519</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-13</td><td>0.28%</td><td>183.9</td><td>0.511</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-8</td><td>0.05%</td><td>1024.9</td><td>0.486</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-11</td><td>0.03%</td><td>1372.8</td><td>0.475</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>4-7</td><td>0.07%</td><td>718.9</td><td>0.473</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>5-6</td><td>0.09%</td><td>507.7</td><td>0.437</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>5-7</td><td>0.02%</td><td>2224.3</td><td>0.380</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-9</td><td>0.02%</td><td>1361.8</td><td>0.309</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>7-15</td><td>0.02%</td><td>1686.3</td><td>0.272</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>6-7</td><td>0.02%</td><td>1420.9</td><td>0.256</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr><tr><td>3-7</td><td>0.01%</td><td>2128.1</td><td>0.243</td><td>0.0000%</td><td>0.0000%</td><td>-円</td><td>0円</td></tr>
+      </tbody></table></div></details>
+    
+  
+</div>
+
+
+      </div>
+      </div>
+      
+    </section>
+
+    
+    
+    <div class="panel" id="custom-simulator">
+      <h2>カスタム購入シミュレーション</h2>
+      <div class="ai-method-tabs ticket-tabs" role="tablist" aria-label="シミュレーションの券種">
+  <button type="button" class="ai-method-tab" role="tab" data-ticket-tab="win" aria-controls="custom-controls" aria-selected="true" tabindex="0">単勝</button>
+  <button type="button" class="ai-method-tab" role="tab" data-ticket-tab="quinella" aria-controls="custom-controls" aria-selected="false" tabindex="-1">馬連</button>
+</div>
+      <div id="custom-controls" role="tabpanel">
+      <p class="small">予算や各条件を任意に変更して、購入額や払戻額をシミュレーションできます。</p>
+      <form class="simulator-form" id="custom-simulator-form">
+        <label class="simulator-field">方式
+          <select name="method">
+            <option value="dutching" selected>予算配分方式</option>
+            <option value="value">期待値重視方式</option>
+          </select>
+        </label>
+        <label class="simulator-field">予算（円）
+          <input name="budget" type="number" min="100" step="100" value="3000" required>
+        </label>
+        <div class="simulator-field value-field" hidden>
+          <span class="simulator-field-label"><label for="custom-ev-threshold">最低期待値</label><span class="term-tooltip" data-term-key="minimum_ev">
+  <button type="button" class="tooltip-trigger" aria-label="最低期待値: 1着確率と単勝オッズから計算した期待値について、購入対象とする最低ラインです。1.0が損益分岐の目安です。1.0未満も入力できますが、Kelly基準で購入割合が0以下になる馬には購入額を割り当てません。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率と単勝オッズから計算した期待値について、購入対象とする最低ラインです。1.0が損益分岐の目安です。1.0未満も入力できますが、Kelly基準で購入割合が0以下になる馬には購入額を割り当てません。</span>
+</span></span>
+          <input id="custom-ev-threshold" name="ev_threshold" type="number" min="0" step="0.01" value="1.0">
+        </div>
+        <div class="simulator-field value-field" hidden>
+          <span class="simulator-field-label"><label for="custom-kelly-fraction">Kelly係数</label><span class="term-tooltip" data-term-key="kelly_fraction">
+  <button type="button" class="tooltip-trigger" aria-label="Kelly係数: Kelly基準は、1着確率とオッズから、資金を長期的に効率よく増やすための購入割合を算出する方法です。Kelly係数は、その算出額を実際に何割使うかを示します。0.5なら算出額の半分を使用する「ハーフケリー」、0.25なら4分の1を使用する「クォーターケリー」です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">Kelly基準は、1着確率とオッズから、資金を長期的に効率よく増やすための購入割合を算出する方法です。Kelly係数は、その算出額を実際に何割使うかを示します。0.5なら算出額の半分を使用する「ハーフケリー」、0.25なら4分の1を使用する「クォーターケリー」です。</span>
+</span></span>
+          <input id="custom-kelly-fraction" name="kelly_fraction" type="number" min="0" max="1" step="0.05" value="0.75">
+        </div>
+        <label class="simulator-field dutching-field"><span data-count-label="最大対象頭数">最大対象頭数</span>
+          <input name="max_selection_count" type="number" min="1" max="16" step="1" value="5">
+        </label>
+        <div class="simulator-field dutching-field">
+          <span class="simulator-field-label"><label for="custom-min-coverage">最低カバー確率</label><span class="term-tooltip" data-term-key="min_coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="最低カバー確率: 購入候補として採用するために必要な、選択馬の1着確率合計の最低値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">購入候補として採用するために必要な、選択馬の1着確率合計の最低値です。</span>
+</span></span>
+          <input id="custom-min-coverage" name="min_coverage_probability" type="number" min="0" max="1" step="0.01" value="0.4">
+        </div>
+        <div class="simulator-field dutching-field">
+          <span class="simulator-field-label"><label for="custom-min-group-ev">最低グループ期待値</label><span class="term-tooltip" data-term-key="min_group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="最低グループ期待値: 購入候補として採用するために必要な、最低グループ期待値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">購入候補として採用するために必要な、最低グループ期待値です。</span>
+</span></span>
+          <input id="custom-min-group-ev" name="min_group_expected_value" type="number" min="0" step="0.01" value="0.7">
+        </div>
+        <div class="simulator-field dutching-field">
+          <span class="simulator-field-label"><label for="custom-min-profit-rate">最低利益率（%）</label><span class="term-tooltip" data-term-key="min_profit_rate">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益率: 最も払戻額が低い選択馬が的中した場合でも確保したい、合計購入額に対する最低利益率です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">最も払戻額が低い選択馬が的中した場合でも確保したい、合計購入額に対する最低利益率です。</span>
+</span></span>
+          <input id="custom-min-profit-rate" name="min_profit_rate" type="number" min="0" step="1" value="20" required>
+        </div>
+        <label class="simulator-field dutching-field"><span data-count-label="購入対象頭数">購入対象頭数</span>
+          <select name="fixed_selection_count">
+            <option value="0">自動</option>
+            <option value="1">1頭</option><option value="2">2頭</option><option value="3">3頭</option><option value="4">4頭</option><option value="5">5頭</option><option value="6">6頭</option><option value="7">7頭</option><option value="8">8頭</option><option value="9">9頭</option><option value="10">10頭</option><option value="11">11頭</option><option value="12">12頭</option><option value="13">13頭</option><option value="14">14頭</option><option value="15">15頭</option><option value="16">16頭</option>
+          </select>
+        </label>
+        <button type="submit">再計算</button>
+      </form>
+      <p class="small">購入単位は<span id="custom-stake-unit">100</span>円です。対象数の手動指定は画面内の確認にだけ使用します。</p>
+      <p class="simulator-error" id="custom-simulator-error" role="alert" hidden></p>
+      <div id="custom-simulator-result" aria-live="polite">
+        <p id="custom-simulator-empty" hidden><strong>購入なし</strong><span id="custom-simulator-empty-reason"></span></p>
+        <div class="simulator-summary" id="custom-simulator-summary" hidden>
+          <span>方式: <strong id="custom-simulator-method">-</strong></span>
+          <span>予算: <strong id="custom-simulator-budget">0円</strong></span>
+          <span>合計購入額: <strong id="custom-simulator-total">0円</strong></span>
+          <span>未使用予算: <strong id="custom-simulator-unused">0円</strong></span>
+        </div>
+        <div class="metric-grid" id="custom-dutching-metrics" hidden>
+          <div><strong>購入対象頭数</strong><br><span id="custom-dutching-count">0頭</span></div>
+          <div><strong><span class="term-with-tooltip"><span>カバー確率</span><span class="term-tooltip" data-term-key="coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="カバー確率: 実際に採用された選択馬の1着確率を合計した値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">実際に採用された選択馬の1着確率を合計した値です。</span>
+</span></span></strong><br><span id="custom-dutching-coverage">0%</span></div>
+          <div><strong><span class="term-with-tooltip"><span>グループ期待値</span><span class="term-tooltip" data-term-key="group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="グループ期待値: 選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。</span>
+</span></span></strong><br><span id="custom-dutching-ev">0</span></div>
+          <div><strong><span class="term-with-tooltip"><span>最低払戻額</span><span class="term-tooltip" data-term-key="minimum_payout">
+  <button type="button" class="tooltip-trigger" aria-label="最低払戻額: 選択した馬のうち、最も払戻額が低い馬が的中した場合の払戻額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択した馬のうち、最も払戻額が低い馬が的中した場合の払戻額です。</span>
+</span></span></strong><br><span id="custom-dutching-min-payout">0円</span></div>
+          <div><strong><span class="term-with-tooltip"><span>最低利益</span><span class="term-tooltip" data-term-key="minimum_profit">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益: 選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。</span>
+</span></span></strong><br><span id="custom-dutching-min-profit">0円</span></div>
+        </div>
+        <div class="table-scroll" id="custom-value-table" hidden>
+          <table class="simulation-table"><thead><tr><th class="nowrap">馬番</th><th class="nowrap">1着確率</th><th class="nowrap">単勝オッズ</th><th class="nowrap"><span class="term-with-tooltip"><span>期待値</span><span class="term-tooltip" data-term-key="ev">
+  <button type="button" class="tooltip-trigger" aria-label="期待値: 1着確率×単勝オッズで計算する期待値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率×単勝オッズで計算する期待値です。1.0が損益分岐の目安です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>Full Kelly</span><span class="term-tooltip" data-term-key="full_kelly">
+  <button type="button" class="tooltip-trigger" aria-label="Full Kelly: 1着確率と単勝オッズからKelly基準で算出した、予算に対する購入割合です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">1着確率と単勝オッズからKelly基準で算出した、予算に対する購入割合です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>Fractional Kelly</span><span class="term-tooltip" data-term-key="fractional_kelly">
+  <button type="button" class="tooltip-trigger" aria-label="Fractional Kelly: Full KellyにKelly係数を掛けて抑制した購入割合です。係数0.5ならハーフケリーとなります。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">Full KellyにKelly係数を掛けて抑制した購入割合です。係数0.5ならハーフケリーとなります。</span>
+</span></span></th><th class="nowrap">購入額</th><th class="nowrap"><span class="term-with-tooltip"><span>的中時払戻額</span><span class="term-tooltip" data-term-key="expected_return">
+  <button type="button" class="tooltip-trigger" aria-label="的中時払戻額: 各馬の1着確率を考慮した、平均的な払戻見込み額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">各馬の1着確率を考慮した、平均的な払戻見込み額です。</span>
+</span></span></th></tr></thead><tbody id="custom-value-rows"></tbody></table>
+        </div>
+        <div class="table-scroll" id="custom-dutching-table" hidden>
+          <table class="simulation-table"><thead><tr><th class="nowrap">馬番</th><th class="nowrap">1着確率</th><th class="nowrap">単勝オッズ</th><th class="nowrap">購入額</th><th class="nowrap">的中時払戻額</th><th class="nowrap">的中時利益</th></tr></thead><tbody id="custom-dutching-rows"></tbody></table>
+        </div>
+        <div id="custom-dutching-evaluations" hidden>
+          <h3>頭数別比較</h3>
+          <p class="table-scroll-hint">表は横にスクロールできます</p>
+<div class="table-scroll">
+          <table class="evaluation-table"><thead><tr><th class="nowrap">頭数</th><th class="nowrap">対象馬番</th><th class="nowrap"><span class="term-with-tooltip"><span>カバー確率</span><span class="term-tooltip" data-term-key="coverage_probability">
+  <button type="button" class="tooltip-trigger" aria-label="カバー確率: 実際に採用された選択馬の1着確率を合計した値です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">実際に採用された選択馬の1着確率を合計した値です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>グループ期待値</span><span class="term-tooltip" data-term-key="group_expected_value">
+  <button type="button" class="tooltip-trigger" aria-label="グループ期待値: 選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬それぞれの1着確率と的中時払戻額から求めた期待払戻額を、合計購入額で割った値です。1.0が損益分岐の目安です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>最低払戻額</span><span class="term-tooltip" data-term-key="minimum_payout">
+  <button type="button" class="tooltip-trigger" aria-label="最低払戻額: 選択した馬のうち、最も払戻額が低い馬が的中した場合の払戻額です。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択した馬のうち、最も払戻額が低い馬が的中した場合の払戻額です。</span>
+</span></span></th><th class="nowrap"><span class="term-with-tooltip"><span>最低利益</span><span class="term-tooltip" data-term-key="minimum_profit">
+  <button type="button" class="tooltip-trigger" aria-label="最低利益: 選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。" aria-expanded="false"><span aria-hidden="true">ⓘ</span></button>
+  <span class="tooltip-content" role="tooltip">選択馬のうち最も払戻額が低い馬が的中した場合の最低利益です。最低払戻額から合計購入額を引いて計算します。</span>
+</span></span></th><th class="nowrap">判定</th><th class="rejection-reason-cell">除外理由</th></tr></thead><tbody id="custom-dutching-evaluation-rows"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+      </div>
+    <script type="application/json" id="custom-simulator-data">{"display": {"quinella_tooltips": {"applied_kelly": "Full Kelly\u306bKelly\u4fc2\u6570\u3092\u639b\u3051\u305f\u3001\u5b9f\u969b\u306e\u30b7\u30df\u30e5\u30ec\u30fc\u30b7\u30e7\u30f3\u3067\u4f7f\u7528\u3059\u308b\u8cfc\u5165\u5272\u5408\u3067\u3059\u3002", "coverage_probability": "\u5b9f\u969b\u306b\u63a1\u7528\u3055\u308c\u305f\u9078\u629e\u7d44\u306e\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u3092\u5408\u8a08\u3057\u305f\u5024\u3067\u3059\u3002", "dutching_method": "\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u306e\u4e0a\u4f4d\u304b\u30891\u7d44\u301c\u6700\u5927\u5bfe\u8c61\u7d44\u6570\u307e\u3067\u3092\u5019\u88dc\u3068\u3057\u3066\u8a55\u4fa1\u3057\u3001\u4e88\u7b97\u3092\u7684\u4e2d\u6642\u306e\u6255\u623b\u984d\u304c\u8fd1\u304f\u306a\u308b\u3088\u3046\u914d\u5206\u3057\u307e\u3059\u3002\u6700\u4f4e\u30ab\u30d0\u30fc\u78ba\u7387\u30fb\u6700\u4f4e\u30b0\u30eb\u30fc\u30d7\u671f\u5f85\u5024\u30fb\u6700\u4f4e\u5229\u76ca\u7387\u3092\u6e80\u305f\u3059\u5019\u88dc\u306e\u4e2d\u304b\u3089\u3001\u30b0\u30eb\u30fc\u30d7\u671f\u5f85\u5024\u3092\u512a\u5148\u3057\u3066\u63a1\u7528\u3059\u308b\u65b9\u5f0f\u3067\u3059\u3002", "ev": "\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u00d7\u99ac\u9023\u30aa\u30c3\u30ba\u3067\u8a08\u7b97\u3059\u308b\u671f\u5f85\u5024\u3067\u3059\u30021.0\u304c\u640d\u76ca\u5206\u5c90\u306e\u76ee\u5b89\u3067\u3059\u3002", "expected_return": "\u5404\u7d44\u306e\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u3092\u8003\u616e\u3057\u305f\u3001\u5e73\u5747\u7684\u306a\u6255\u623b\u898b\u8fbc\u307f\u984d\u3067\u3059\u3002", "fractional_kelly": "Full Kelly\u306bKelly\u4fc2\u6570\u3092\u639b\u3051\u3066\u6291\u5236\u3057\u305f\u8cfc\u5165\u5272\u5408\u3067\u3059\u3002", "full_kelly": "\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u3068\u99ac\u9023\u30aa\u30c3\u30ba\u304b\u3089Kelly\u57fa\u6e96\u3067\u7b97\u51fa\u3057\u305f\u3001\u4e88\u7b97\u306b\u5bfe\u3059\u308b\u8cfc\u5165\u5272\u5408\u3067\u3059\u3002", "group_expected_value": "\u9078\u629e\u7d44\u305d\u308c\u305e\u308c\u306e\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u3068\u7684\u4e2d\u6642\u6255\u623b\u984d\u304b\u3089\u6c42\u3081\u305f\u671f\u5f85\u6255\u623b\u984d\u3092\u3001\u5408\u8a08\u8cfc\u5165\u984d\u3067\u5272\u3063\u305f\u5024\u3067\u3059\u30021.0\u304c\u640d\u76ca\u5206\u5c90\u306e\u76ee\u5b89\u3067\u3059\u3002", "kelly_fraction": "Kelly\u57fa\u6e96\u3067\u7b97\u51fa\u3057\u305f\u8cfc\u5165\u5272\u5408\u3092\u5b9f\u969b\u306b\u4f55\u5272\u4f7f\u3046\u304b\u3092\u793a\u3059\u4fc2\u6570\u3067\u3059\u30020.5\u306a\u3089\u7b97\u51fa\u984d\u306e\u534a\u5206\u3092\u4f7f\u7528\u3057\u307e\u3059\u3002", "max_selection_count": "\u6700\u5927\u5bfe\u8c61\u7d44\u6570\u306f\u99ac\u9023\u306e\u8cfc\u5165\u5019\u88dc\u3068\u3057\u3066\u691c\u8a0e\u3059\u308b\u7d44\u6570\u306e\u4e0a\u9650\u3067\u3059\u3002", "min_coverage_probability": "\u8cfc\u5165\u5019\u88dc\u3068\u3057\u3066\u63a1\u7528\u3059\u308b\u305f\u3081\u306b\u5fc5\u8981\u306a\u3001\u9078\u629e\u7d44\u306e\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u5408\u8a08\u306e\u6700\u4f4e\u5024\u3067\u3059\u3002", "min_group_expected_value": "\u8cfc\u5165\u5019\u88dc\u3068\u3057\u3066\u63a1\u7528\u3059\u308b\u305f\u3081\u306b\u5fc5\u8981\u306a\u3001\u6700\u4f4e\u30b0\u30eb\u30fc\u30d7\u671f\u5f85\u5024\u3067\u3059\u3002", "min_profit_rate": "\u6700\u3082\u6255\u623b\u984d\u304c\u4f4e\u3044\u9078\u629e\u7d44\u304c\u7684\u4e2d\u3057\u305f\u5834\u5408\u3067\u3082\u78ba\u4fdd\u3057\u305f\u3044\u3001\u5408\u8a08\u8cfc\u5165\u984d\u306b\u5bfe\u3059\u308b\u6700\u4f4e\u5229\u76ca\u7387\u3067\u3059\u3002", "minimum_ev": "\u99ac\u9023\u7684\u4e2d\u78ba\u7387\u3068\u99ac\u9023\u30aa\u30c3\u30ba\u304b\u3089\u8a08\u7b97\u3057\u305f\u671f\u5f85\u5024\u306e\u6700\u4f4e\u30e9\u30a4\u30f3\u3067\u3059\u3002Kelly\u5272\u5408\u304c0\u4ee5\u4e0b\u306e\u7d44\u306b\u306f\u8cfc\u5165\u984d\u3092\u5272\u308a\u5f53\u3066\u307e\u305b\u3093\u3002", "minimum_payout": "\u9078\u629e\u3057\u305f\u7d44\u306e\u3046\u3061\u6700\u3082\u6255\u623b\u984d\u304c\u4f4e\u3044\u7d44\u304c\u7684\u4e2d\u3057\u305f\u5834\u5408\u306e\u6255\u623b\u984d\u3067\u3059\u3002", "minimum_profit": "\u9078\u629e\u7d44\u306e\u3046\u3061\u6700\u3082\u6255\u623b\u984d\u304c\u4f4e\u3044\u7d44\u304c\u7684\u4e2d\u3057\u305f\u5834\u5408\u306e\u6700\u4f4e\u5229\u76ca\u3067\u3059\u3002\u6700\u4f4e\u6255\u623b\u984d\u304b\u3089\u5408\u8a08\u8cfc\u5165\u984d\u3092\u5f15\u3044\u3066\u8a08\u7b97\u3057\u307e\u3059\u3002", "selection_count": "\u8a2d\u5b9a\u6761\u4ef6\u3092\u6e80\u305f\u3057\u3066\u5b9f\u969b\u306e\u8cfc\u5165\u5bfe\u8c61\u7d44\u6570\u3068\u3057\u3066\u63a1\u7528\u3055\u308c\u305f\u7d44\u6570\u3067\u3059\u3002", "theoretical_stake": "\u73fe\u5728\u306e\u4e88\u7b97\u306b\u9069\u7528Kelly\u3092\u639b\u3051\u305f\u3001\u8cfc\u5165\u5358\u4f4d\u3078\u4e38\u3081\u308b\u524d\u306e\u8cfc\u5165\u984d\u3067\u3059\u3002"}, "rejection_reason_labels": {"coverage_probability_below_threshold": "\u30ab\u30d0\u30fc\u78ba\u7387\u304c\u6700\u4f4e\u57fa\u6e96\u672a\u6e80", "group_expected_value_below_threshold": "\u30b0\u30eb\u30fc\u30d7\u671f\u5f85\u5024\u304c\u6700\u4f4e\u57fa\u6e96\u672a\u6e80", "insufficient_budget_units": "\u4e88\u7b97\u304c\u8cfc\u5165\u5358\u4f4d\u307e\u305f\u306f\u8cfc\u5165\u5bfe\u8c61\u982d\u6570\u306b\u5bfe\u3057\u3066\u4e0d\u8db3", "minimum_profit_rate_below_threshold": "\u6700\u4f4e\u5229\u76ca\u7387\u304c\u6700\u4f4e\u57fa\u6e96\u672a\u6e80"}, "unknown_rejection_reason_label": "\u6761\u4ef6\u3092\u6e80\u305f\u3057\u3066\u3044\u307e\u305b\u3093"}, "horses": [{"horse_number": 1, "win_odds": 15.0, "win_probability": 0.075}, {"horse_number": 2, "win_odds": 4.8, "win_probability": 0.18}, {"horse_number": 3, "win_odds": 100.2, "win_probability": 0.011}, {"horse_number": 4, "win_odds": 12.4, "win_probability": 0.07}, {"horse_number": 5, "win_odds": 62.0, "win_probability": 0.017}, {"horse_number": 6, "win_odds": 34.5, "win_probability": 0.018}, {"horse_number": 7, "win_odds": 89.2, "win_probability": 0.003}, {"horse_number": 8, "win_odds": 34.7, "win_probability": 0.05}, {"horse_number": 9, "win_odds": 39.9, "win_probability": 0.023}, {"horse_number": 10, "win_odds": 24.8, "win_probability": 0.035}, {"horse_number": 11, "win_odds": 23.3, "win_probability": 0.036}, {"horse_number": 12, "win_odds": 2.1, "win_probability": 0.285}, {"horse_number": 13, "win_odds": 16.8, "win_probability": 0.06}, {"horse_number": 14, "win_odds": 10.9, "win_probability": 0.075}, {"horse_number": 15, "win_odds": 41.4, "win_probability": 0.016}, {"horse_number": 16, "win_odds": 20.4, "win_probability": 0.046}], "methods": {"general": {"horses": [{"horse_number": 1, "win_odds": 15.0, "win_probability": 0.075}, {"horse_number": 2, "win_odds": 4.8, "win_probability": 0.18}, {"horse_number": 3, "win_odds": 100.2, "win_probability": 0.011}, {"horse_number": 4, "win_odds": 12.4, "win_probability": 0.07}, {"horse_number": 5, "win_odds": 62.0, "win_probability": 0.017}, {"horse_number": 6, "win_odds": 34.5, "win_probability": 0.018}, {"horse_number": 7, "win_odds": 89.2, "win_probability": 0.003}, {"horse_number": 8, "win_odds": 34.7, "win_probability": 0.05}, {"horse_number": 9, "win_odds": 39.9, "win_probability": 0.023}, {"horse_number": 10, "win_odds": 24.8, "win_probability": 0.035}, {"horse_number": 11, "win_odds": 23.3, "win_probability": 0.036}, {"horse_number": 12, "win_odds": 2.1, "win_probability": 0.285}, {"horse_number": 13, "win_odds": 16.8, "win_probability": 0.06}, {"horse_number": 14, "win_odds": 10.9, "win_probability": 0.075}, {"horse_number": 15, "win_odds": 41.4, "win_probability": 0.016}, {"horse_number": 16, "win_odds": 20.4, "win_probability": 0.046}], "quinella": {"available": true, "dutching": {"budget": 3000, "coverage_probability": 0, "evaluated_counts": [{"coverage_probability": 0.107919, "eligible": false, "expected_return": 2007.2934, "group_expected_value": 0.669098, "horse_pairs": [[2, 12]], "minimum_payout": 18600.0, "minimum_profit": 15600.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 1}, {"coverage_probability": 0.155519, "eligible": false, "expected_return": 1904.6475, "group_expected_value": 0.634883, "horse_pairs": [[2, 12], [1, 12]], "minimum_payout": 11900.0, "minimum_profit": 8900.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 2}, {"coverage_probability": 0.20312, "eligible": false, "expected_return": 1808.78724, "group_expected_value": 0.602929, "horse_pairs": [[2, 12], [1, 12], [12, 14]], "minimum_payout": 8680.0, "minimum_profit": 5680.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 3}, {"coverage_probability": 0.247823, "eligible": false, "expected_return": 1774.99674, "group_expected_value": 0.591666, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12]], "minimum_payout": 6820.0, "minimum_profit": 3820.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 4}, {"coverage_probability": 0.286698, "eligible": false, "expected_return": 1764.45895, "group_expected_value": 0.588153, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12], [12, 13]], "minimum_payout": 5680.0, "minimum_profit": 2680.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 5}, {"coverage_probability": 0.319685, "eligible": false, "expected_return": 1833.21397, "group_expected_value": 0.611071, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12], [12, 13], [8, 12]], "minimum_payout": 5500.0, "minimum_profit": 2500.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 6}, {"coverage_probability": 0.350295, "eligible": false, "expected_return": 1830.54088, "group_expected_value": 0.61018, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12], [12, 13], [8, 12], [12, 16]], "minimum_payout": 4760.0, "minimum_profit": 1760.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 7}, {"coverage_probability": 0.379887, "eligible": false, "expected_return": 1878.16888, "group_expected_value": 0.626056, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12], [12, 13], [8, 12], [12, 16], [1, 2]], "minimum_payout": 4340.0, "minimum_profit": 1340.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 8}, {"coverage_probability": 0.409478, "eligible": false, "expected_return": 1957.13502, "group_expected_value": 0.652378, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12], [12, 13], [8, 12], [12, 16], [1, 2], [2, 14]], "minimum_payout": 3840.0, "minimum_profit": 840.0, "rejection_reasons": ["group_expected_value_below_threshold"], "selection_count": 9}, {"coverage_probability": 0.437248, "eligible": false, "expected_return": 1979.7477, "group_expected_value": 0.659916, "horse_pairs": [[2, 12], [1, 12], [12, 14], [4, 12], [12, 13], [8, 12], [12, 16], [1, 2], [2, 14], [2, 4]], "minimum_payout": 3720.0, "minimum_profit": 720.0, "rejection_reasons": ["group_expected_value_below_threshold"], "selection_count": 10}], "expected_return": 0, "group_expected_value": 0, "minimum_payout": 0, "minimum_profit": 0, "reason": "no_eligible_candidate", "selected_count": 0, "selections": [], "settings": {"max_selection_count": 10, "min_coverage_probability": 0.4, "min_group_expected_value": 0.75, "min_profit_rate": 0.2}, "stake_unit": 100, "status": "no_purchase", "total_stake": 0, "unused_budget": 3000}, "pairs": [{"horse_numbers": [1, 2], "odds": 28.2, "probability": 0.029591732068439215}, {"horse_numbers": [1, 3], "odds": 421.8, "probability": 0.0022134031708011975}, {"horse_numbers": [1, 4], "odds": 62.6, "probability": 0.01189969734984182}, {"horse_numbers": [1, 5], "odds": 322.0, "probability": 0.0032658581964953703}, {"horse_numbers": [1, 6], "odds": 195.3, "probability": 0.003437790267161578}, {"horse_numbers": [1, 7], "odds": 866.2, "probability": 0.000703469560426156}, {"horse_numbers": [1, 8], "odds": 140.7, "probability": 0.008704271273878534}, {"horse_numbers": [1, 9], "odds": 240.5, "probability": 0.0042867937121062235}, {"horse_numbers": [1, 10], "odds": 189.9, "probability": 0.006274735689111299}, {"horse_numbers": [1, 11], "odds": 162.3, "probability": 0.006438192122609491}, {"horse_numbers": [1, 12], "odds": 11.9, "probability": 0.04760067259964121}, {"horse_numbers": [1, 13], "odds": 88.4, "probability": 0.010305827985989727}, {"horse_numbers": [1, 14], "odds": 69.9, "probability": 0.012694985296325848}, {"horse_numbers": [1, 15], "odds": 413.5, "probability": 0.0030930785943712623}, {"horse_numbers": [1, 16], "odds": 130.5, "probability": 0.008060347947920493}, {"horse_numbers": [2, 3], "odds": 237.9, "probability": 0.005299209429608062}, {"horse_numbers": [2, 4], "odds": 26.1, "probability": 0.02776939171699467}, {"horse_numbers": [2, 5], "odds": 135.1, "probability": 0.007776707679749847}, {"horse_numbers": [2, 6], "odds": 101.1, "probability": 0.00818012135329815}, {"horse_numbers": [2, 7], "odds": 406.9, "probability": 0.0017092580892873013}, {"horse_numbers": [2, 8], "odds": 77.3, "probability": 0.0204199694742156}, {"horse_numbers": [2, 9], "odds": 101.9, "probability": 0.01016767456656697}, {"horse_numbers": [2, 10], "odds": 77.1, "probability": 0.01479736760496592}, {"horse_numbers": [2, 11], "odds": 87.4, "probability": 0.015176763904820903}, {"horse_numbers": [2, 12], "odds": 6.2, "probability": 0.10791852599248894}, {"horse_numbers": [2, 13], "odds": 38.5, "probability": 0.024109299535158932}, {"horse_numbers": [2, 14], "odds": 32.6, "probability": 0.029591732068439215}, {"horse_numbers": [2, 15], "odds": 162.7, "probability": 0.007370964225996331}, {"horse_numbers": [2, 16], "odds": 54.0, "probability": 0.018933018676148494}, {"horse_numbers": [3, 4], "odds": 450.1, "probability": 0.0020708609568119004}, {"horse_numbers": [3, 5], "odds": 1122.2, "probability": 0.000549166500860758}, {"horse_numbers": [3, 6], "odds": 940.3, "probability": 0.0005788170737541112}, {"horse_numbers": [3, 7], "odds": 2128.1, "probability": 0.0001140776784493834}, {"horse_numbers": [3, 8], "odds": 678.9, "probability": 0.0015015087492013194}, {"horse_numbers": [3, 9], "odds": 824.2, "probability": 0.0007257886315008449}, {"horse_numbers": [3, 10], "odds": 1045.6, "probability": 0.0010729042298122046}, {"horse_numbers": [3, 11], "odds": 684.6, "probability": 0.0011016028099384667}, {"horse_numbers": [3, 12], "odds": 108.1, "probability": 0.0086741153218185}, {"horse_numbers": [3, 13], "odds": 618.7, "probability": 0.0017861566783134125}, {"horse_numbers": [3, 14], "odds": 627.8, "probability": 0.0022134031708011975}, {"horse_numbers": [3, 15], "odds": 1803.5, "probability": 0.0005194118646295184}, {"horse_numbers": [3, 16], "odds": 784.7, "probability": 0.0013875090667697504}, {"horse_numbers": [4, 5], "odds": 349.4, "probability": 0.003056710836817071}, {"horse_numbers": [4, 6], "odds": 195.0, "probability": 0.003217798679223877}, {"horse_numbers": [4, 7], "odds": 718.9, "probability": 0.0006574709658081268}, {"horse_numbers": [4, 8], "odds": 156.7, "probability": 0.008155361716072456}, {"horse_numbers": [4, 9], "odds": 129.2, "probability": 0.004013378362983681}, {"horse_numbers": [4, 10], "odds": 210.3, "probability": 0.005876899442261371}, {"horse_numbers": [4, 11], "odds": 161.2, "probability": 0.006030160905908064}, {"horse_numbers": [4, 12], "odds": 12.4, "probability": 0.04470302232295504}, {"horse_numbers": [4, 13], "odds": 82.4, "probability": 0.009657805364564558}, {"horse_numbers": [4, 14], "odds": 47.6, "probability": 0.01189969734984182}, {"horse_numbers": [4, 15], "odds": 352.2, "probability": 0.0028948383910949206}, {"horse_numbers": [4, 16], "odds": 120.5, "probability": 0.007551388253883365}, {"horse_numbers": [5, 6], "odds": 507.7, "probability": 0.0008602533079407112}, {"horse_numbers": [5, 7], "odds": 2224.3, "probability": 0.0001709105344653784}, {"horse_numbers": [5, 8], "odds": 591.4, "probability": 0.0022203279313820603}, {"horse_numbers": [5, 9], "odds": 705.6, "probability": 0.0010774271135567883}, {"horse_numbers": [5, 10], "odds": 647.4, "probability": 0.0015894384237528526}, {"horse_numbers": [5, 11], "odds": 714.8, "probability": 0.0016317226725447152}, {"horse_numbers": [5, 12], "odds": 72.8, "probability": 0.012685369665547513}, {"horse_numbers": [5, 13], "odds": 406.1, "probability": 0.0026386887484493096}, {"horse_numbers": [5, 14], "odds": 439.4, "probability": 0.0032658581964953703}, {"horse_numbers": [5, 15], "odds": 848.9, "probability": 0.0007723911312699154}, {"horse_numbers": [5, 16], "odds": 549.7, "probability": 0.002052644897566241}, {"horse_numbers": [6, 7], "odds": 1420.9, "probability": 0.0001802757099633331}, {"horse_numbers": [6, 8], "odds": 442.3, "probability": 0.0023379080422049467}, {"horse_numbers": [6, 9], "odds": 505.6, "probability": 0.001135075565033181}, {"horse_numbers": [6, 10], "odds": 540.8, "probability": 0.0016740198789063979}, {"horse_numbers": [6, 11], "odds": 395.1, "probability": 0.0017185216411953605}, {"horse_numbers": [6, 12], "odds": 42.8, "probability": 0.013337127607622585}, {"horse_numbers": [6, 13], "odds": 183.9, "probability": 0.0027780615762904646}, {"horse_numbers": [6, 14], "odds": 263.0, "probability": 0.003437790267161578}, {"horse_numbers": [6, 15], "odds": 705.0, "probability": 0.0008139058344798847}, {"horse_numbers": [6, 16], "odds": 305.1, "probability": 0.002161471444808614}, {"horse_numbers": [7, 8], "odds": 1024.9, "probability": 0.0004743283393652857}, {"horse_numbers": [7, 9], "odds": 1361.8, "probability": 0.00022679769123440884}, {"horse_numbers": [7, 10], "odds": 1970.9, "probability": 0.0003372107538841491}, {"horse_numbers": [7, 11], "odds": 1372.8, "probability": 0.0003463675599989449}, {"horse_numbers": [7, 12], "odds": 200.9, "probability": 0.002823982676738484}, {"horse_numbers": [7, 13], "odds": 1173.6, "probability": 0.0005657655841322231}, {"horse_numbers": [7, 14], "odds": 814.5, "probability": 0.000703469560426156}, {"horse_numbers": [7, 15], "odds": 1686.3, "probability": 0.00016152011572127058}, {"horse_numbers": [7, 16], "odds": 1666.8, "probability": 0.00043778671296534823}, {"horse_numbers": [8, 9], "odds": 477.6, "probability": 0.0029190400687463705}, {"horse_numbers": [8, 10], "odds": 381.2, "probability": 0.0042825440527391526}, {"horse_numbers": [8, 11], "odds": 280.7, "probability": 0.004394803616643036}, {"horse_numbers": [8, 12], "odds": 28.5, "probability": 0.03298708623282033}, {"horse_numbers": [8, 13], "odds": 152.3, "probability": 0.007056175261681967}, {"horse_numbers": [8, 14], "odds": 148.5, "probability": 0.008704271273878534}, {"horse_numbers": [8, 15], "odds": 651.0, "probability": 0.0021022075089786887}, {"horse_numbers": [8, 16], "odds": 230.6, "probability": 0.00550990313306878}, {"horse_numbers": [9, 10], "odds": 433.5, "probability": 0.002092365567764168}, {"horse_numbers": [9, 11], "odds": 378.1, "probability": 0.002147811012171966}, {"horse_numbers": [9, 12], "odds": 41.1, "probability": 0.016543428139610485}, {"horse_numbers": [9, 13], "odds": 291.6, "probability": 0.003466631806671035}, {"horse_numbers": [9, 14], "odds": 191.2, "probability": 0.0042867937121062235}, {"horse_numbers": [9, 15], "odds": 532.0, "probability": 0.0010195472544876115}, {"horse_numbers": [9, 16], "odds": 316.9, "probability": 0.002699434035488623}, {"horse_numbers": [10, 11], "odds": 471.8, "probability": 0.003156606508822464}, {"horse_numbers": [10, 12], "odds": 36.9, "probability": 0.02398620421539814}, {"horse_numbers": [10, 13], "odds": 258.4, "probability": 0.005080766987768415}, {"horse_numbers": [10, 14], "odds": 259.9, "probability": 0.006274735689111299}, {"horse_numbers": [10, 15], "odds": 925.9, "probability": 0.001504491544590373}, {"horse_numbers": [10, 16], "odds": 302.2, "probability": 0.003962155754822384}, {"horse_numbers": [11, 12], "odds": 30.4, "probability": 0.024594759731764896}, {"horse_numbers": [11, 13], "odds": 173.0, "probability": 0.005213585068075068}, {"horse_numbers": [11, 14], "odds": 153.3, "probability": 0.006438192122609491}, {"horse_numbers": [11, 15], "odds": 652.6, "probability": 0.0015445468618611815}, {"horse_numbers": [11, 16], "odds": 241.0, "probability": 0.0040661443835400685}, {"horse_numbers": [12, 13], "odds": 14.2, "probability": 0.038874638139639046}, {"horse_numbers": [12, 14], "odds": 11.0, "probability": 0.04760067259964121}, {"horse_numbers": [12, 15], "odds": 62.5, "probability": 0.012029484302837061}, {"horse_numbers": [12, 16], "odds": 19.2, "probability": 0.030610239553115405}, {"horse_numbers": [13, 14], "odds": 76.7, "probability": 0.010305827985989727}, {"horse_numbers": [13, 15], "odds": 458.3, "probability": 0.002498654975674715}, {"horse_numbers": [13, 16], "odds": 113.4, "probability": 0.006532364283036964}, {"horse_numbers": [14, 15], "odds": 295.7, "probability": 0.0030930785943712623}, {"horse_numbers": [14, 16], "odds": 124.3, "probability": 0.008060347947920493}, {"horse_numbers": [15, 16], "odds": 333.7, "probability": 0.0019433254105154243}], "value": {"budget": 3000, "details": [{"eligible": true, "expected_value": 1.6325057929041649, "fractional_kelly": 0.0013308906741802524, "full_kelly": 0.0016636133427253153, "horse_numbers": [8, 10], "meets_threshold": true, "odds": 381.2, "predicted_probability": 0.0042825440527391526, "stake": 0, "theoretical_stake": 3.992672022540757}, {"eligible": true, "expected_value": 1.6308038056000265, "fractional_kelly": 0.0019491813228274286, "full_kelly": 0.0024364766535342856, "horse_numbers": [10, 14], "meets_threshold": true, "odds": 259.9, "predicted_probability": 0.006274735689111299, "stake": 0, "theoretical_stake": 5.847543968482285}, {"eligible": true, "expected_value": 1.578463640356866, "fractional_kelly": 0.006065149571238437, "full_kelly": 0.007581436964048047, "horse_numbers": [2, 8], "meets_threshold": true, "odds": 77.3, "predicted_probability": 0.0204199694742156, "stake": 0, "theoretical_stake": 18.19544871371531}, {"eligible": true, "expected_value": 1.4892869508624385, "fractional_kelly": 0.0008314136803100058, "full_kelly": 0.0010392671003875073, "horse_numbers": [10, 11], "meets_threshold": true, "odds": 471.8, "predicted_probability": 0.003156606508822464, "stake": 0, "theoretical_stake": 2.4942410409300173}, {"eligible": true, "expected_value": 1.4350180915400657, "fractional_kelly": 0.0007938286341972003, "full_kelly": 0.0009922857927465003, "horse_numbers": [5, 14], "meets_threshold": true, "odds": 439.4, "predicted_probability": 0.0032658581964953703, "stake": 0, "theoretical_stake": 2.381485902591601}, {"eligible": true, "expected_value": 1.3941335368332666, "fractional_kelly": 0.0006615753870470274, "full_kelly": 0.0008269692338087842, "horse_numbers": [8, 9], "meets_threshold": true, "odds": 477.6, "predicted_probability": 0.0029190400687463705, "stake": 0, "theoretical_stake": 1.9847261611410822}, {"eligible": true, "expected_value": 1.3930087211362263, "fractional_kelly": 0.0003399361843539638, "full_kelly": 0.0004249202304424547, "horse_numbers": [10, 15], "meets_threshold": true, "odds": 925.9, "predicted_probability": 0.001504491544590373, "stake": 0, "theoretical_stake": 1.0198085530618914}, {"eligible": true, "expected_value": 1.3895745106289916, "fractional_kelly": 0.0004972233702986493, "full_kelly": 0.0006215292128733115, "horse_numbers": [3, 14], "meets_threshold": true, "odds": 627.8, "predicted_probability": 0.0022134031708011975, "stake": 0, "theoretical_stake": 1.4916701108959478}, {"eligible": true, "expected_value": 1.3685370883451262, "fractional_kelly": 0.00045358410873246307, "full_kelly": 0.0005669801359155788, "horse_numbers": [8, 15], "meets_threshold": true, "odds": 651.0, "predicted_probability": 0.0021022075089786887, "stake": 0, "theoretical_stake": 1.3607523261973893}, {"eligible": true, "expected_value": 1.326449165281347, "fractional_kelly": 0.0030226774563087686, "full_kelly": 0.0037783468203859607, "horse_numbers": [2, 11], "meets_threshold": true, "odds": 87.4, "predicted_probability": 0.015176763904820903, "stake": 0, "theoretical_stake": 9.068032368926305}, {"eligible": true, "expected_value": 1.3131019386193503, "fractional_kelly": 0.0004242573694029138, "full_kelly": 0.0005303217117536422, "horse_numbers": [5, 8], "meets_threshold": true, "odds": 591.4, "predicted_probability": 0.0022203279313820603, "stake": 0, "theoretical_stake": 1.2727721082087413}, {"eligible": true, "expected_value": 1.3128701896393584, "fractional_kelly": 0.0009724015218006478, "full_kelly": 0.0012155019022508098, "horse_numbers": [10, 13], "meets_threshold": true, "odds": 258.4, "predicted_probability": 0.005080766987768415, "stake": 0, "theoretical_stake": 2.9172045654019434}, {"eligible": true, "expected_value": 1.2925842841709623, "fractional_kelly": 0.0015868978124526766, "full_kelly": 0.0019836222655658458, "horse_numbers": [8, 14], "meets_threshold": true, "odds": 148.5, "predicted_probability": 0.008704271273878534, "stake": 0, "theoretical_stake": 4.76069343735803}, {"eligible": true, "expected_value": 1.278987998772517, "fractional_kelly": 0.0005410676339830633, "full_kelly": 0.0006763345424788291, "horse_numbers": [1, 15], "meets_threshold": true, "odds": 413.5, "predicted_probability": 0.0030930785943712623, "stake": 0, "theoretical_stake": 1.62320290194919}, {"eligible": true, "expected_value": 1.2779451809085538, "fractional_kelly": 0.0014281062602880094, "full_kelly": 0.0017851328253600117, "horse_numbers": [4, 8], "meets_threshold": true, "odds": 156.7, "predicted_probability": 0.008155361716072456, "stake": 0, "theoretical_stake": 4.284318780864028}, {"eligible": true, "expected_value": 1.2705836624856606, "fractional_kelly": 0.0009428002177200717, "full_kelly": 0.0011785002721500897, "horse_numbers": [8, 16], "meets_threshold": true, "odds": 230.6, "predicted_probability": 0.00550990313306878, "stake": 0, "theoretical_stake": 2.828400653160215}, {"eligible": true, "expected_value": 1.2606819233037578, "fractional_kelly": 0.0008803104206120991, "full_kelly": 0.0011003880257651239, "horse_numbers": [2, 3], "meets_threshold": true, "odds": 237.9, "predicted_probability": 0.005299209429608062, "stake": 0, "theoretical_stake": 2.6409312618362972}, {"eligible": true, "expected_value": 1.2359119527075664, "fractional_kelly": 0.0009017179272147783, "full_kelly": 0.0011271474090184727, "horse_numbers": [4, 10], "meets_threshold": true, "odds": 210.3, "predicted_probability": 0.005876899442261371, "stake": 0, "theoretical_stake": 2.7051537816443347}, {"eligible": true, "expected_value": 1.2336213751917002, "fractional_kelly": 0.0006682055779526643, "full_kelly": 0.0008352569724408303, "horse_numbers": [8, 11], "meets_threshold": true, "odds": 280.7, "predicted_probability": 0.004394803616643036, "stake": 0, "theoretical_stake": 2.004616733857993}, {"eligible": true, "expected_value": 1.2246909682347096, "fractional_kelly": 0.001286705616233126, "full_kelly": 0.0016083820202914072, "horse_numbers": [1, 8], "meets_threshold": true, "odds": 140.7, "predicted_probability": 0.008704271273878534, "stake": 0, "theoretical_stake": 3.8601168486993775}, {"eligible": true, "expected_value": 1.199255879569603, "fractional_kelly": 0.0009858052174130014, "full_kelly": 0.0012322565217662517, "horse_numbers": [2, 15], "meets_threshold": true, "odds": 162.7, "predicted_probability": 0.007370964225996331, "stake": 0, "theoretical_stake": 2.9574156522390043}, {"eligible": true, "expected_value": 1.1973634691073243, "fractional_kelly": 0.0005242057612412332, "full_kelly": 0.0006552572015515414, "horse_numbers": [10, 16], "meets_threshold": true, "odds": 302.2, "predicted_probability": 0.003962155754822384, "stake": 0, "theoretical_stake": 1.5726172837236996}, {"eligible": true, "expected_value": 1.1915723073622357, "fractional_kelly": 0.0008113173419258264, "full_kelly": 0.0010141466774072829, "horse_numbers": [1, 10], "meets_threshold": true, "odds": 189.9, "predicted_probability": 0.006274735689111299, "stake": 0, "theoretical_stake": 2.4339520257774794}, {"eligible": true, "expected_value": 1.1663553663349624, "fractional_kelly": 0.00018644479275423077, "full_kelly": 0.00023305599094278846, "horse_numbers": [5, 11], "meets_threshold": true, "odds": 714.8, "predicted_probability": 0.0016317226725447152, "stake": 0, "theoretical_stake": 0.5593343782626923}, {"eligible": true, "expected_value": 1.145133575351722, "fractional_kelly": 0.00025389647995053053, "full_kelly": 0.00031737059993816315, "horse_numbers": [13, 15], "meets_threshold": true, "odds": 458.3, "predicted_probability": 0.002498654975674715, "stake": 0, "theoretical_stake": 0.7616894398515915}, {"eligible": true, "expected_value": 1.1408770423428722, "fractional_kelly": 0.0014809675936175795, "full_kelly": 0.0018512094920219743, "horse_numbers": [2, 10], "meets_threshold": true, "odds": 77.1, "predicted_probability": 0.01479736760496592, "stake": 0, "theoretical_stake": 4.442902780852738}, {"eligible": true, "expected_value": 1.1283389001921629, "fractional_kelly": 0.00018711704055719027, "full_kelly": 0.00023389630069648782, "horse_numbers": [5, 16], "meets_threshold": true, "odds": 549.7, "predicted_probability": 0.002052644897566241, "stake": 0, "theoretical_stake": 0.5613511216715709}, {"eligible": true, "expected_value": 1.121828662691641, "fractional_kelly": 9.33016754291717e-05, "full_kelly": 0.00011662709428646463, "horse_numbers": [3, 10], "meets_threshold": true, "odds": 1045.6, "predicted_probability": 0.0010729042298122046, "stake": 0, "theoretical_stake": 0.2799050262875151}, {"eligible": true, "expected_value": 1.1050951368725084, "fractional_kelly": 0.00013611155819654637, "full_kelly": 0.00017013944774568296, "horse_numbers": [3, 13], "meets_threshold": true, "odds": 618.7, "predicted_probability": 0.0017861566783134125, "stake": 0, "theoretical_stake": 0.4083346745896391}, {"eligible": false, "expected_value": 1.0887783646942233, "fractional_kelly": 9.062484593004802e-05, "full_kelly": 0.00011328105741256002, "horse_numbers": [3, 16], "meets_threshold": false, "odds": 784.7, "predicted_probability": 0.0013875090667697504, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0746554923541638, "fractional_kelly": 0.0003947415326062858, "full_kelly": 0.0004934269157578572, "horse_numbers": [8, 13], "meets_threshold": false, "odds": 152.3, "predicted_probability": 0.007056175261681967, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0715715007452646, "fractional_kelly": 0.00014134090495238633, "full_kelly": 0.00017667613119048292, "horse_numbers": [5, 13], "meets_threshold": false, "odds": 406.1, "predicted_probability": 0.0026386887484493096, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0680147663838846, "fractional_kelly": 0.0001561762718344078, "full_kelly": 0.00019522033979300975, "horse_numbers": [4, 5], "meets_threshold": false, "odds": 349.4, "predicted_probability": 0.003056710836817071, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0518754072036243, "fractional_kelly": 0.00032046583600694534, "full_kelly": 0.0004005822950086816, "horse_numbers": [1, 16], "meets_threshold": false, "odds": 130.5, "predicted_probability": 0.008060347947920493, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0516063392715091, "fractional_kelly": 0.00012861392964862094, "full_kelly": 0.00016076741206077615, "horse_numbers": [1, 5], "meets_threshold": false, "odds": 322.0, "predicted_probability": 0.0032658581964953703, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0506332075342042, "fractional_kelly": 0.00030206238648294826, "full_kelly": 0.0003775779831036853, "horse_numbers": [2, 5], "meets_threshold": false, "odds": 135.1, "predicted_probability": 0.007776707679749847, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0449185814995203, "fractional_kelly": 0.00022278279726978462, "full_kelly": 0.0002784784965872308, "horse_numbers": [1, 11], "meets_threshold": false, "odds": 162.3, "predicted_probability": 0.006438192122609491, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0360860383331743, "fractional_kelly": 0.0002861132870816591, "full_kelly": 0.00035764160885207386, "horse_numbers": [2, 9], "meets_threshold": false, "odds": 101.9, "predicted_probability": 0.01016767456656697, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0340567270672478, "fractional_kelly": 6.173891152005045e-05, "full_kelly": 7.717363940006306e-05, "horse_numbers": [6, 8], "meets_threshold": false, "odds": 442.3, "predicted_probability": 0.0023379080422049467, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0309738877615469, "fractional_kelly": 0.00010346183803439451, "full_kelly": 0.00012932729754299314, "horse_numbers": [1, 9], "meets_threshold": false, "odds": 240.5, "predicted_probability": 0.0042867937121062235, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0290024355375966, "fractional_kelly": 3.589410338811464e-05, "full_kelly": 4.4867629235143295e-05, "horse_numbers": [5, 10], "meets_threshold": false, "odds": 647.4, "predicted_probability": 0.0015894384237528526, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0223830085120187, "fractional_kelly": 0.00033785673225688586, "full_kelly": 0.00042232091532110733, "horse_numbers": [2, 16], "meets_threshold": false, "odds": 54.0, "predicted_probability": 0.018933018676148494, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.019562081343631, "fractional_kelly": 4.456054975770165e-05, "full_kelly": 5.5700687197127055e-05, "horse_numbers": [4, 15], "meets_threshold": false, "odds": 352.2, "predicted_probability": 0.0028948383910949206, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0193742898327758, "fractional_kelly": 2.2863891232070553e-05, "full_kelly": 2.8579864040088188e-05, "horse_numbers": [3, 8], "meets_threshold": false, "odds": 678.9, "predicted_probability": 0.0015015087492013194, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0108698348252738, "fractional_kelly": 2.992383984934292e-05, "full_kelly": 3.740479981167865e-05, "horse_numbers": [9, 13], "meets_threshold": false, "odds": 291.6, "predicted_probability": 0.003466631806671035, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.007971282050607, "fractional_kelly": 9.786718294176848e-06, "full_kelly": 1.223339786772106e-05, "horse_numbers": [11, 15], "meets_threshold": false, "odds": 652.6, "predicted_probability": 0.0015445468618611815, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 1.0019012499265172, "fractional_kelly": 1.2335765946583553e-05, "full_kelly": 1.541970743322944e-05, "horse_numbers": [14, 16], "meets_threshold": false, "odds": 124.3, "predicted_probability": 0.008060347947920493, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.986974852396035, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [11, 14], "meets_threshold": false, "odds": 153.3, "predicted_probability": 0.006438192122609491, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9799407964331565, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [11, 16], "meets_threshold": false, "odds": 241.0, "predicted_probability": 0.0040661443835400685, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.97206193803238, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 11], "meets_threshold": false, "odds": 161.2, "predicted_probability": 0.006030160905908064, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9646904654311185, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [2, 14], "meets_threshold": false, "odds": 32.6, "predicted_probability": 0.029591732068439215, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9401319576353795, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [8, 12], "meets_threshold": false, "odds": 28.5, "predicted_probability": 0.03298708623282033, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9376718662885798, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 12], "meets_threshold": false, "odds": 108.1, "predicted_probability": 0.0086741153218185, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9367592978593364, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 15], "meets_threshold": false, "odds": 1803.5, "predicted_probability": 0.0005194118646295184, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9336134574439451, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 3], "meets_threshold": false, "odds": 421.8, "predicted_probability": 0.0022134031708011975, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9320945166610364, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 4], "meets_threshold": false, "odds": 450.1, "predicted_probability": 0.0020708609568119004, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9282080321036189, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [2, 13], "meets_threshold": false, "odds": 38.5, "predicted_probability": 0.024109299535158932, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9234949116518589, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [5, 12], "meets_threshold": false, "odds": 72.8, "predicted_probability": 0.012685369665547513, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9146233403555822, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [14, 15], "meets_threshold": false, "odds": 295.7, "predicted_probability": 0.0030930785943712623, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9110351939614919, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 13], "meets_threshold": false, "odds": 88.4, "predicted_probability": 0.010305827985989727, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9099422845929455, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 16], "meets_threshold": false, "odds": 120.5, "predicted_probability": 0.007551388253883365, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9070404736257668, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [9, 10], "meets_threshold": false, "odds": 433.5, "predicted_probability": 0.002092365567764168, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9053099505125799, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 10], "meets_threshold": false, "odds": 540.8, "predicted_probability": 0.0016740198789063979, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.904138840263495, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 14], "meets_threshold": false, "odds": 263.0, "predicted_probability": 0.003437790267161578, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.9019502167769867, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [11, 13], "meets_threshold": false, "odds": 173.0, "predicted_probability": 0.005213585068075068, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8873794722131768, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 14], "meets_threshold": false, "odds": 69.9, "predicted_probability": 0.012694985296325848, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8850909355481914, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [10, 12], "meets_threshold": false, "odds": 36.9, "predicted_probability": 0.02398620421539814, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8554506458463446, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [9, 16], "meets_threshold": false, "odds": 316.9, "predicted_probability": 0.002699434035488623, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8344868443299859, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 2], "meets_threshold": false, "odds": 28.2, "predicted_probability": 0.029591732068439215, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8270102688184429, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [2, 6], "meets_threshold": false, "odds": 101.1, "predicted_probability": 0.00818012135329815, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8196349577547098, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [9, 14], "meets_threshold": false, "odds": 191.2, "predicted_probability": 0.0042867937121062235, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.8120873437022204, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [9, 11], "meets_threshold": false, "odds": 378.1, "predicted_probability": 0.002147811012171966, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7958031620401196, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 13], "meets_threshold": false, "odds": 82.4, "predicted_probability": 0.009657805364564558, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7904570065254122, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [13, 14], "meets_threshold": false, "odds": 76.7, "predicted_probability": 0.010305827985989727, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7602325713256698, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [5, 9], "meets_threshold": false, "odds": 705.6, "predicted_probability": 0.0010774271135567883, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7541572836838744, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 11], "meets_threshold": false, "odds": 684.6, "predicted_probability": 0.0011016028099384667, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7518427689273163, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [12, 15], "meets_threshold": false, "odds": 62.5, "predicted_probability": 0.012029484302837061, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7476806958456528, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [11, 12], "meets_threshold": false, "odds": 30.4, "predicted_probability": 0.024594759731764896, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7449210541000979, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 4], "meets_threshold": false, "odds": 62.6, "predicted_probability": 0.01189969734984182, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7407701096963918, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [13, 16], "meets_threshold": false, "odds": 113.4, "predicted_probability": 0.006532364283036964, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7297028931706424, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 16], "meets_threshold": false, "odds": 1666.8, "predicted_probability": 0.00043778671296534823, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.7247811238135609, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [2, 4], "meets_threshold": false, "odds": 26.1, "predicted_probability": 0.02776939171699467, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6954971165310029, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [2, 7], "meets_threshold": false, "odds": 406.9, "predicted_probability": 0.0017092580892873013, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.679934896537991, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [9, 12], "meets_threshold": false, "odds": 41.1, "predicted_probability": 0.016543428139610485, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.678987900436287, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 11], "meets_threshold": false, "odds": 395.1, "predicted_probability": 0.0017185216411953605, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6714004391766563, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 6], "meets_threshold": false, "odds": 195.3, "predicted_probability": 0.003437790267161578, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6690948611534314, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [2, 12], "meets_threshold": false, "odds": 6.2, "predicted_probability": 0.10791852599248894, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6646086748302695, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 10], "meets_threshold": false, "odds": 1970.9, "predicted_probability": 0.0003372107538841491, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.663982489537577, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 13], "meets_threshold": false, "odds": 1173.6, "predicted_probability": 0.0005657655841322231, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6594649378111082, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 16], "meets_threshold": false, "odds": 305.1, "predicted_probability": 0.002161471444808614, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6556828313350311, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [5, 15], "meets_threshold": false, "odds": 848.9, "predicted_probability": 0.0007723911312699154, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.648487689488997, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [15, 16], "meets_threshold": false, "odds": 333.7, "predicted_probability": 0.0019433254105154243, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.627470742448656, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 6], "meets_threshold": false, "odds": 195.0, "predicted_probability": 0.003217798679223877, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6162746472659427, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 5], "meets_threshold": false, "odds": 1122.2, "predicted_probability": 0.000549166500860758, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.6093453332411364, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 7], "meets_threshold": false, "odds": 866.2, "predicted_probability": 0.000703469560426156, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5981949900829964, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 9], "meets_threshold": false, "odds": 824.2, "predicted_probability": 0.0007257886315008449, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5877165994198158, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [12, 16], "meets_threshold": false, "odds": 19.2, "predicted_probability": 0.030610239553115405, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5738942056807763, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 9], "meets_threshold": false, "odds": 505.6, "predicted_probability": 0.001135075565033181, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5738036133083187, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 15], "meets_threshold": false, "odds": 705.0, "predicted_probability": 0.0008139058344798847, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.572975956967104, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 14], "meets_threshold": false, "odds": 814.5, "predicted_probability": 0.000703469560426156, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5708290616062466, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 12], "meets_threshold": false, "odds": 42.8, "predicted_probability": 0.013337127607622585, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5673381197567614, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 12], "meets_threshold": false, "odds": 200.9, "predicted_probability": 0.002823982676738484, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5664480039357304, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [1, 12], "meets_threshold": false, "odds": 11.9, "predicted_probability": 0.04760067259964121, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5664255938524706, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 14], "meets_threshold": false, "odds": 47.6, "predicted_probability": 0.01189969734984182, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5543174768046425, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 12], "meets_threshold": false, "odds": 12.4, "predicted_probability": 0.04470302232295504, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5520198615828744, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [12, 13], "meets_threshold": false, "odds": 14.2, "predicted_probability": 0.038874638139639046, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5442616944509908, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 6], "meets_threshold": false, "odds": 940.3, "predicted_probability": 0.0005788170737541112, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5423991393874094, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [9, 15], "meets_threshold": false, "odds": 532.0, "predicted_probability": 0.0010195472544876115, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5236073985960533, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [12, 14], "meets_threshold": false, "odds": 11.0, "predicted_probability": 0.04760067259964121, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5185284844974916, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 9], "meets_threshold": false, "odds": 129.2, "predicted_probability": 0.004013378362983681, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.5108855238798164, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 13], "meets_threshold": false, "odds": 183.9, "predicted_probability": 0.0027780615762904646, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.48613911501548135, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 8], "meets_threshold": false, "odds": 1024.9, "predicted_probability": 0.0004743283393652857, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.47549338636655153, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 11], "meets_threshold": false, "odds": 1372.8, "predicted_probability": 0.0003463675599989449, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.47265587731946235, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [4, 7], "meets_threshold": false, "odds": 718.9, "predicted_probability": 0.0006574709658081268, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.43675060444149905, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [5, 6], "meets_threshold": false, "odds": 507.7, "predicted_probability": 0.0008602533079407112, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.3801563018113412, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [5, 7], "meets_threshold": false, "odds": 2224.3, "predicted_probability": 0.0001709105344653784, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.30885309592301796, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 9], "meets_threshold": false, "odds": 1361.8, "predicted_probability": 0.00022679769123440884, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.2723713711407786, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [7, 15], "meets_threshold": false, "odds": 1686.3, "predicted_probability": 0.00016152011572127058, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.2561537562869, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [6, 7], "meets_threshold": false, "odds": 1420.9, "predicted_probability": 0.0001802757099633331, "stake": 0, "theoretical_stake": null}, {"eligible": false, "expected_value": 0.24276870750813279, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_numbers": [3, 7], "meets_threshold": false, "odds": 2128.1, "predicted_probability": 0.0001140776784493834, "stake": 0, "theoretical_stake": null}], "reason": "no_positive_kelly_stake", "selections": [], "settings": {"ev_threshold": 1.1, "kelly_fraction": 0.8}, "stake_unit": 100, "status": "no_purchase", "total_stake": 0, "unused_budget": 3000}}, "win": {"dutching": {"budget": 3000, "coverage_probability": 0.54, "evaluated_counts": [{"coverage_probability": 0.285, "eligible": false, "expected_return": 1795.5, "group_expected_value": 0.5985, "horse_numbers": [12], "minimum_payout": 6300.0, "minimum_profit": 3300.0, "rejection_reasons": ["coverage_probability_below_threshold", "group_expected_value_below_threshold"], "selection_count": 1}, {"coverage_probability": 0.465, "eligible": false, "expected_return": 2034.45, "group_expected_value": 0.67815, "horse_numbers": [12, 2], "minimum_payout": 4320.0, "minimum_profit": 1320.0, "rejection_reasons": ["group_expected_value_below_threshold"], "selection_count": 2}, {"coverage_probability": 0.54, "eligible": true, "expected_return": 2165.85, "group_expected_value": 0.72195, "horse_numbers": [12, 2, 1], "minimum_payout": 3840.0, "minimum_profit": 840.0, "rejection_reasons": [], "selection_count": 3}, {"coverage_probability": 0.615, "eligible": false, "expected_return": 2226.9, "group_expected_value": 0.7423, "horse_numbers": [12, 2, 1, 14], "minimum_payout": 3360.0, "minimum_profit": 360.0, "rejection_reasons": ["minimum_profit_rate_below_threshold"], "selection_count": 4}, {"coverage_probability": 0.685, "eligible": false, "expected_return": 2233.2, "group_expected_value": 0.7444, "horse_numbers": [12, 2, 1, 14, 4], "minimum_payout": 3000.0, "minimum_profit": 0.0, "rejection_reasons": ["minimum_profit_rate_below_threshold"], "selection_count": 5}], "expected_return": 2165.85, "group_expected_value": 0.72195, "minimum_payout": 3840.0, "minimum_profit": 840.0, "selected_count": 3, "selections": [{"estimated_payout": 3990.0, "estimated_profit": 990.0, "horse_number": 12, "predicted_probability": 0.285, "stake": 1900, "win_odds": 2.1}, {"estimated_payout": 3840.0, "estimated_profit": 840.0, "horse_number": 2, "predicted_probability": 0.18, "stake": 800, "win_odds": 4.8}, {"estimated_payout": 4500.0, "estimated_profit": 1500.0, "horse_number": 1, "predicted_probability": 0.075, "stake": 300, "win_odds": 15.0}], "settings": {"max_selection_count": 5, "min_coverage_probability": 0.4, "min_group_expected_value": 0.7, "min_profit_rate": 0.2}, "stake_unit": 100, "total_stake": 3000, "unused_budget": 0}, "value": {"budget": 3000, "details": [{"eligible": true, "expected_value": 1.125, "fractional_kelly": 0.006696428571428571, "full_kelly": 0.008928571428571428, "horse_number": 1, "meets_threshold": true, "minimum_budget": 14934, "predicted_probability": 0.075, "stake": 0, "theoretical_stake": 20.08928571428571, "win_odds": 15.0}, {"eligible": false, "expected_value": 0.864, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 2, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.18, "stake": 0, "theoretical_stake": null, "win_odds": 4.8}, {"eligible": true, "expected_value": 1.1022, "fractional_kelly": 0.0007726814516129038, "full_kelly": 0.0010302419354838717, "horse_number": 3, "meets_threshold": true, "minimum_budget": 129420, "predicted_probability": 0.011, "stake": 0, "theoretical_stake": 2.3180443548387113, "win_odds": 100.2}, {"eligible": false, "expected_value": 0.8680000000000001, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 4, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.07, "stake": 0, "theoretical_stake": null, "win_odds": 12.4}, {"eligible": true, "expected_value": 1.054, "fractional_kelly": 0.0006639344262295087, "full_kelly": 0.000885245901639345, "horse_number": 5, "meets_threshold": true, "minimum_budget": 150618, "predicted_probability": 0.017, "stake": 0, "theoretical_stake": 1.9918032786885262, "win_odds": 62.0}, {"eligible": false, "expected_value": 0.621, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 6, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.018, "stake": 0, "theoretical_stake": null, "win_odds": 34.5}, {"eligible": false, "expected_value": 0.2676, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 7, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.003, "stake": 0, "theoretical_stake": null, "win_odds": 89.2}, {"eligible": true, "expected_value": 1.7350000000000003, "fractional_kelly": 0.01635756676557864, "full_kelly": 0.02181008902077152, "horse_number": 8, "meets_threshold": true, "minimum_budget": 6114, "predicted_probability": 0.05, "stake": 0, "theoretical_stake": 49.07270029673592, "win_odds": 34.7}, {"eligible": false, "expected_value": 0.9177, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 9, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.023, "stake": 0, "theoretical_stake": null, "win_odds": 39.9}, {"eligible": false, "expected_value": 0.8680000000000001, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 10, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.035, "stake": 0, "theoretical_stake": null, "win_odds": 24.8}, {"eligible": false, "expected_value": 0.8388, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 11, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.036, "stake": 0, "theoretical_stake": null, "win_odds": 23.3}, {"eligible": false, "expected_value": 0.5984999999999999, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 12, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.285, "stake": 0, "theoretical_stake": null, "win_odds": 2.1}, {"eligible": true, "expected_value": 1.008, "fractional_kelly": 0.00037974683544303835, "full_kelly": 0.0005063291139240511, "horse_number": 13, "meets_threshold": true, "minimum_budget": 263334, "predicted_probability": 0.06, "stake": 0, "theoretical_stake": 1.139240506329115, "win_odds": 16.8}, {"eligible": false, "expected_value": 0.8175, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 14, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.075, "stake": 0, "theoretical_stake": null, "win_odds": 10.9}, {"eligible": false, "expected_value": 0.6624, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 15, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.016, "stake": 0, "theoretical_stake": null, "win_odds": 41.4}, {"eligible": false, "expected_value": 0.9383999999999999, "fractional_kelly": 0.0, "full_kelly": 0.0, "horse_number": 16, "meets_threshold": false, "minimum_budget": null, "predicted_probability": 0.046, "stake": 0, "theoretical_stake": null, "win_odds": 20.4}], "selections": [], "settings": {"ev_threshold": 1.0, "kelly_fraction": 0.75}, "stake_unit": 100, "total_stake": 0, "unused_budget": 3000}}}}, "stake_unit": 100}</script>
+    <script>
+      const SIMULATION_EPSILON = 1e-12;
+      const uiLabels = {"budget": "\u4e88\u7b97", "calculation_details": "\u8a08\u7b97\u8a73\u7d30", "coverage_probability": "\u30ab\u30d0\u30fc\u78ba\u7387", "cumulative_profit": "\u7d2f\u8a08\u53ce\u652f", "estimated_payout_amount": "\u7684\u4e2d\u6642\u6255\u623b\u984d", "expected_value": "\u671f\u5f85\u5024", "expected_value_rank": "\u671f\u5f85\u5024\u9806\u4f4d", "expected_value_threshold": "\u671f\u5f85\u5024\u57fa\u6e96", "group_expected_value": "\u30b0\u30eb\u30fc\u30d7\u671f\u5f85\u5024", "hit_count": "\u7684\u4e2d", "max_pair_count": "\u6700\u5927\u5bfe\u8c61\u7d44\u6570", "max_selection_count": "\u6700\u5927\u5bfe\u8c61\u982d\u6570", "minimum_coverage_probability": "\u6700\u4f4e\u30ab\u30d0\u30fc\u78ba\u7387", "minimum_expected_value": "\u6700\u4f4e\u671f\u5f85\u5024", "minimum_group_expected_value": "\u6700\u4f4e\u30b0\u30eb\u30fc\u30d7\u671f\u5f85\u5024", "minimum_payout": "\u6700\u4f4e\u6255\u623b\u984d", "minimum_profit": "\u6700\u4f4e\u5229\u76ca", "minimum_profit_rate": "\u6700\u4f4e\u5229\u76ca\u7387", "payout_amount": "\u6255\u623b\u984d", "predicted_rank": "\u4e88\u60f3\u9806\u4f4d", "prediction_method_general": "\u7dcf\u5408AI\u4e88\u60f3", "prediction_method_statistical": "\u7d71\u8a08\u91cd\u8996\u4e88\u60f3", "profit": "\u53ce\u652f", "purchase_amount": "\u8cfc\u5165\u984d", "purchase_breakdown": "\u8cfc\u5165\u5185\u8a33", "purchase_count": "\u8cfc\u5165", "purchase_pair_count": "\u8cfc\u5165\u5bfe\u8c61\u7d44\u6570", "purchase_result": "\u8cfc\u5165\u7d50\u679c", "purchase_selection_count": "\u8cfc\u5165\u5bfe\u8c61\u982d\u6570", "quinella_probability": "\u99ac\u9023\u7684\u4e2d\u78ba\u7387", "refund_amount": "\u8fd4\u9084\u984d", "return_amount": "\u56de\u53ce\u984d", "return_rate": "\u56de\u53ce\u7387", "settings_conditions": "\u8a2d\u5b9a\u6761\u4ef6", "simulation_method_dutching": "\u4e88\u7b97\u914d\u5206\u65b9\u5f0f", "simulation_method_value": "\u671f\u5f85\u5024\u91cd\u8996\u65b9\u5f0f", "status_cancelled": "\u958b\u50ac\u4e2d\u6b62", "status_general": "\u76f4\u524d\u4e88\u60f3\u516c\u958b", "status_result": "\u7d50\u679c\u516c\u958b", "status_statistical": "\u524d\u65e5\u4e88\u60f3\u516c\u958b", "total_purchase_amount": "\u5408\u8a08\u8cfc\u5165\u984d", "unused_budget": "\u672a\u4f7f\u7528\u4e88\u7b97", "win_probability": "1\u7740\u78ba\u7387"};
+
+      function roundSimulationValue(value) {
+        const scaled = value * 1000000;
+        // An exact binary midpoint at six decimal places is an odd multiple of 1/128.
+        // Match Python round(value, 6): ties to even, without rounding the scaled product first.
+        if (Number.isInteger(value * 128) && Math.abs(scaled % 1) === 0.5) {
+          return 2 * Math.round(scaled / 2) / 1000000;
+        }
+        return Number(value.toFixed(6));
+      }
+
+      function parseMinimumEv(value) {
+        const text = String(value ?? "").trim();
+        if (!text) {
+          return null;
+        }
+        const parsed = Number(text);
+        return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+      }
+
+      function simulationRows(horses) {
+        return horses
+          .map((horse) => ({
+            horse_number: Number(horse.horse_number),
+            predicted_probability: Number(horse.win_probability),
+            win_odds: Number(horse.win_odds),
+          }))
+          .filter((horse) =>
+            Number.isFinite(horse.predicted_probability) && horse.predicted_probability >= 0 &&
+            Number.isFinite(horse.win_odds) && horse.win_odds > 1
+          );
+      }
+
+      function calculateValueDetails(horses, budget, stakeUnit, settings) {
+        const details = [];
+        for (const row of simulationRows(horses)) {
+          const expectedValue = row.predicted_probability * row.win_odds;
+          const b = row.win_odds - 1;
+          const fullKelly = Math.max(0, (expectedValue - 1) / b);
+          const fractionalKelly = fullKelly * settings.kelly_fraction;
+          const meetsThreshold = expectedValue + SIMULATION_EPSILON >= settings.ev_threshold;
+          const eligible = meetsThreshold && fullKelly > 0 && fractionalKelly > 0;
+          details.push({
+            horse_number: row.horse_number,
+            predicted_probability: row.predicted_probability,
+            win_odds: row.win_odds,
+            expected_value: expectedValue,
+            full_kelly: fullKelly,
+            fractional_kelly: fractionalKelly,
+            meets_threshold: meetsThreshold,
+            eligible,
+            raw_stake: eligible ? budget * fractionalKelly : 0,
+          });
+        }
+        const totalRawStake = details.reduce((total, item) => total + item.raw_stake, 0);
+        const scale = totalRawStake > budget ? budget / totalRawStake : 1;
+        for (const detail of details) {
+          detail.theoretical_stake = detail.eligible ? detail.raw_stake * scale : (detail.meets_threshold ? 0 : null);
+          detail.stake = detail.eligible
+            ? Math.floor((detail.theoretical_stake / stakeUnit) + SIMULATION_EPSILON) * stakeUnit
+            : 0;
+          delete detail.raw_stake;
+        }
+        return details;
+      }
+
+      function valueSimulationResult(details, budget, stakeUnit, settings) {
+        const selections = [];
+        const ordered = details.slice().sort((left, right) =>
+          (roundSimulationValue(right.expected_value) - roundSimulationValue(left.expected_value)) ||
+          (left.horse_number - right.horse_number)
+        );
+        for (const detail of ordered) {
+          if (detail.stake < stakeUnit) {
+            continue;
+          }
+          selections.push({
+            horse_number: detail.horse_number,
+            predicted_probability: roundSimulationValue(detail.predicted_probability),
+            win_odds: detail.win_odds,
+            expected_value: roundSimulationValue(detail.expected_value),
+            full_kelly: roundSimulationValue(detail.full_kelly),
+            fractional_kelly: roundSimulationValue(detail.fractional_kelly),
+            stake: detail.stake,
+            expected_return: roundSimulationValue(detail.stake * detail.expected_value),
+          });
+        }
+        const totalStake = selections.reduce((total, item) => total + item.stake, 0);
+        return {
+          budget,
+          stake_unit: stakeUnit,
+          settings: {
+            ev_threshold: settings.ev_threshold,
+            kelly_fraction: settings.kelly_fraction,
+          },
+          total_stake: totalStake,
+          unused_budget: budget - totalStake,
+          selections,
+        };
+      }
+
+      function calculateValueSimulation(horses, budget, stakeUnit, settings) {
+        return valueSimulationResult(
+          calculateValueDetails(horses, budget, stakeUnit, settings),
+          budget,
+          stakeUnit,
+          settings
+        );
+      }
+
+      function valueNoPurchaseReason(details, stakeUnit, kellyFraction) {
+        if (!details.length) {
+          return `オッズまたは${uiLabels.win_probability}を算出できる馬がありません。`;
+        }
+        const aboveThreshold = details.filter((item) => item.meets_threshold);
+        if (!aboveThreshold.length) {
+          return `${uiLabels.minimum_expected_value}を満たす馬がありません。`;
+        }
+        if (aboveThreshold.some((item) => item.eligible && item.stake < stakeUnit)) {
+          return `現在の予算では全候補の購入額が${stakeUnit}円未満です。`;
+        }
+        if (kellyFraction <= 0) {
+          return "Kelly係数が0のため購入対象はありません。";
+        }
+        return "Kelly割合が0のため購入対象はありません。";
+      }
+
+      function allocateDutchingStakes(rows, budget, stakeUnit) {
+        const budgetUnits = Math.floor(budget / stakeUnit);
+        if (budgetUnits < rows.length) {
+          return [];
+        }
+        const units = new Map(rows.map((row) => [row.horse_number, 1]));
+        for (let remaining = budgetUnits - rows.length; remaining > 0; remaining -= 1) {
+          let target = rows[0];
+          for (const row of rows.slice(1)) {
+            const payout = roundSimulationValue(units.get(row.horse_number) * stakeUnit * row.win_odds);
+            const targetPayout = roundSimulationValue(units.get(target.horse_number) * stakeUnit * target.win_odds);
+            if (payout < targetPayout || (payout === targetPayout && row.horse_number < target.horse_number)) {
+              target = row;
+            }
+          }
+          units.set(target.horse_number, units.get(target.horse_number) + 1);
+        }
+        const totalStake = budgetUnits * stakeUnit;
+        return rows.map((row) => {
+          const stake = units.get(row.horse_number) * stakeUnit;
+          const estimatedPayout = stake * row.win_odds;
+          return {
+            horse_number: row.horse_number,
+            predicted_probability: roundSimulationValue(row.predicted_probability),
+            win_odds: row.win_odds,
+            stake,
+            estimated_payout: roundSimulationValue(estimatedPayout),
+            estimated_profit: roundSimulationValue(estimatedPayout - totalStake),
+          };
+        });
+      }
+
+      function evaluateDutchingCount(rows, budget, stakeUnit, settings) {
+        const selections = allocateDutchingStakes(rows, budget, stakeUnit);
+        const coverageProbability = roundSimulationValue(rows.reduce((total, row) => total + row.predicted_probability, 0));
+        const totalStake = selections.reduce((total, item) => total + item.stake, 0);
+        const expectedReturn = roundSimulationValue(
+          selections.reduce((total, item) => total + (item.predicted_probability * item.estimated_payout), 0)
+        );
+        const groupExpectedValue = totalStake ? roundSimulationValue(expectedReturn / totalStake) : 0;
+        const minimumPayout = selections.length ? Math.min(...selections.map((item) => item.estimated_payout)) : 0;
+        const minimumProfit = totalStake ? roundSimulationValue(minimumPayout - totalStake) : 0;
+        const rejectionReasons = [];
+        if (coverageProbability + SIMULATION_EPSILON < settings.min_coverage_probability) {
+          rejectionReasons.push("coverage_probability_below_threshold");
+        }
+        if (groupExpectedValue + SIMULATION_EPSILON < settings.min_group_expected_value) {
+          rejectionReasons.push("group_expected_value_below_threshold");
+        }
+        if (!selections.length) {
+          rejectionReasons.push("insufficient_budget_units");
+        }
+        const requiredMinimumProfit = totalStake * settings.min_profit_rate;
+        if (minimumProfit + SIMULATION_EPSILON < requiredMinimumProfit) {
+          rejectionReasons.push("minimum_profit_rate_below_threshold");
+        }
+        return {
+          evaluation: {
+            selection_count: rows.length,
+            horse_numbers: rows.map((row) => row.horse_number),
+            coverage_probability: coverageProbability,
+            expected_return: expectedReturn,
+            group_expected_value: groupExpectedValue,
+            minimum_payout: roundSimulationValue(minimumPayout),
+            minimum_profit: minimumProfit,
+            eligible: rejectionReasons.length === 0,
+            rejection_reasons: rejectionReasons,
+          },
+          selections,
+        };
+      }
+
+      function selectBestDutching(evaluations) {
+        const eligible = evaluations.filter((item) => item.evaluation.eligible);
+        eligible.sort((left, right) =>
+          (right.evaluation.group_expected_value - left.evaluation.group_expected_value) ||
+          (right.evaluation.coverage_probability - left.evaluation.coverage_probability) ||
+          (left.evaluation.selection_count - right.evaluation.selection_count)
+        );
+        return eligible[0] || null;
+      }
+
+      function calculateDutchingSimulation(horses, budget, stakeUnit, settings, fixedSelectionCount = 0) {
+        const rows = simulationRows(horses).sort((left, right) =>
+          (right.predicted_probability - left.predicted_probability) || (left.horse_number - right.horse_number)
+        );
+        const evaluations = [];
+        const evaluationLimit = Math.min(settings.max_selection_count, rows.length);
+        for (let count = 1; count <= evaluationLimit; count += 1) {
+          evaluations.push(evaluateDutchingCount(rows.slice(0, count), budget, stakeUnit, settings));
+        }
+        const selected = fixedSelectionCount > 0
+          ? evaluations.find((item) => item.evaluation.selection_count === fixedSelectionCount) || null
+          : selectBestDutching(evaluations);
+        const result = {
+          budget,
+          stake_unit: stakeUnit,
+          settings: {
+            max_selection_count: settings.max_selection_count,
+            min_coverage_probability: settings.min_coverage_probability,
+            min_group_expected_value: settings.min_group_expected_value,
+            min_profit_rate: settings.min_profit_rate,
+          },
+          selected_count: 0,
+          coverage_probability: 0,
+          expected_return: 0,
+          group_expected_value: 0,
+          minimum_payout: 0,
+          minimum_profit: 0,
+          total_stake: 0,
+          unused_budget: budget,
+          evaluated_counts: evaluations.map((item) => item.evaluation),
+          selections: [],
+        };
+        if (!selected || !selected.selections.length) {
+          return result;
+        }
+        const evaluation = selected.evaluation;
+        result.selected_count = evaluation.selection_count;
+        result.coverage_probability = evaluation.coverage_probability;
+        result.expected_return = evaluation.expected_return;
+        result.group_expected_value = evaluation.group_expected_value;
+        result.minimum_payout = evaluation.minimum_payout;
+        result.minimum_profit = evaluation.minimum_profit;
+        result.total_stake = selected.selections.reduce((total, item) => total + item.stake, 0);
+        result.unused_budget = budget - result.total_stake;
+        result.selections = selected.selections;
+        return result;
+      }
+
+      function calculateQuinellaSimulation(pairs, budget, stakeUnit, settings, method, fixedCount = 0) {
+        const ordered = pairs.slice().sort((a, b) => (a.horse_numbers[0] - b.horse_numbers[0]) || (a.horse_numbers[1] - b.horse_numbers[1]));
+        const horses = ordered.map((row, index) => ({horse_number: index + 1, win_probability: row.probability, win_odds: row.odds}));
+        const restore = (row) => {
+          const item = {...row, horse_numbers: ordered[row.horse_number - 1].horse_numbers, odds: row.win_odds};
+          item.expected_value ??= item.predicted_probability * item.odds;
+          delete item.horse_number;
+          delete item.win_odds;
+          return item;
+        };
+        const result = {budget, stake_unit: stakeUnit, settings: {...settings}, total_stake: 0, unused_budget: budget, selections: [], status: "no_purchase", reason: null};
+        if (method === "value") {
+          const details = calculateValueDetails(horses, budget, stakeUnit, settings);
+          for (const horse of horses.filter((h) => h.win_odds === 1)) {
+            details.push({horse_number: horse.horse_number, predicted_probability: horse.win_probability, win_odds: 1, expected_value: horse.win_probability, full_kelly: 0, fractional_kelly: 0, theoretical_stake: 0, stake: 0, eligible: false, meets_threshold: horse.win_probability + SIMULATION_EPSILON >= settings.ev_threshold});
+          }
+          result.details = details.sort((a, b) => (b.expected_value - a.expected_value) || (a.horse_number - b.horse_number)).map(restore);
+          result.selections = result.details.filter((row) => row.stake >= stakeUnit).map((row) => ({...row}));
+          result.reason = result.selections.length ? null : "no_positive_kelly_stake";
+        } else {
+          const rows = horses.map((h) => ({horse_number: h.horse_number, predicted_probability: h.win_probability, win_odds: h.win_odds})).sort((a,b) => (b.predicted_probability-a.predicted_probability) || (a.horse_number-b.horse_number));
+          const evaluations = [];
+          for (let count = 1; count <= Math.min(settings.max_selection_count, rows.length); count += 1) {
+            const {evaluation, selections} = evaluateDutchingCount(rows.slice(0, count), budget, stakeUnit, settings);
+            evaluation.horse_pairs = evaluation.horse_numbers.map((number) => ordered[number-1].horse_numbers);
+            delete evaluation.horse_numbers;
+            selections.forEach((selection, i) => { selection.predicted_probability = rows[i].predicted_probability; });
+            evaluations.push({evaluation, selections: selections.map(restore)});
+          }
+          const selected = fixedCount ? evaluations.find((item) => item.evaluation.selection_count === fixedCount) : selectBestDutching(evaluations);
+          Object.assign(result, {selected_count: 0, coverage_probability: 0, expected_return: 0, group_expected_value: 0, minimum_payout: 0, minimum_profit: 0, evaluated_counts: evaluations.map((item) => item.evaluation)});
+          if (selected) {
+            for (const key of ["coverage_probability", "expected_return", "group_expected_value", "minimum_payout", "minimum_profit"]) result[key] = selected.evaluation[key];
+            result.selected_count = selected.evaluation.selection_count;
+            result.selections = selected.selections;
+          } else result.reason = "no_eligible_candidate";
+        }
+        result.total_stake = result.selections.reduce((sum, row) => sum+row.stake, 0);
+        result.unused_budget = budget-result.total_stake;
+        result.status = result.total_stake ? "purchased" : "no_purchase";
+        return result;
+      }
+
+      (() => {
+        const root = document.getElementById("custom-simulator");
+        if (!root) {
+          return;
+        }
+        const data = JSON.parse(document.getElementById("custom-simulator-data").textContent);
+        let activeAiMethod = Object.keys(data.methods)[0];
+        let activeTicket = "win";
+        const activeData = () => data.methods?.[activeAiMethod]?.[activeTicket];
+        const activeHorses = () => activeTicket === "quinella" ? (activeData()?.pairs || []) : (data.methods?.[activeAiMethod]?.horses || data.horses);
+        const rejectionReasonText = (reasons) => reasons.length
+          ? reasons.map((reason) => {
+              const label = data.display.rejection_reason_labels[reason] || data.display.unknown_rejection_reason_label;
+              return activeTicket === "quinella" ? label.replaceAll(uiLabels.max_selection_count, uiLabels.max_pair_count).replaceAll(uiLabels.purchase_selection_count, uiLabels.purchase_pair_count) : label;
+            }).join("、")
+          : "-";
+        const form = document.getElementById("custom-simulator-form");
+        const error = document.getElementById("custom-simulator-error");
+        const empty = document.getElementById("custom-simulator-empty");
+        const emptyReason = document.getElementById("custom-simulator-empty-reason");
+        const summary = document.getElementById("custom-simulator-summary");
+        const valueTable = document.getElementById("custom-value-table");
+        const dutchingTable = document.getElementById("custom-dutching-table");
+        const dutchingMetrics = document.getElementById("custom-dutching-metrics");
+        const dutchingEvaluations = document.getElementById("custom-dutching-evaluations");
+        const valueRows = document.getElementById("custom-value-rows");
+        const dutchingRows = document.getElementById("custom-dutching-rows");
+        const evaluationRows = document.getElementById("custom-dutching-evaluation-rows");
+        const yen = new Intl.NumberFormat("ja-JP");
+
+        const addCell = (row, value, className = "nowrap") => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (className) {
+            cell.className = className;
+          }
+          row.appendChild(cell);
+        };
+
+        const setMethodFields = () => {
+          const dutching = form.elements.method.value === "dutching";
+          root.querySelectorAll(".value-field").forEach((field) => { field.hidden = dutching; });
+          root.querySelectorAll(".dutching-field").forEach((field) => { field.hidden = !dutching; });
+        };
+
+        const validate = () => {
+          if (activeTicket === "quinella" && !activeData()?.available) return "馬連の発走前データが記録されていないため計算できません。";
+          const enteredBudget = Number(form.elements.budget.value);
+          const stakeUnit = Number(data.stake_unit);
+          if (!Number.isInteger(enteredBudget) || enteredBudget <= 0) {
+            return `${uiLabels.budget}は正の整数で入力してください。`;
+          }
+          if (Math.floor(enteredBudget / stakeUnit) * stakeUnit < stakeUnit) {
+            return `${uiLabels.budget}は購入単位の${stakeUnit}円以上にしてください。`;
+          }
+          if (form.elements.method.value === "value") {
+            const evThreshold = parseMinimumEv(form.elements.ev_threshold.value);
+            const kellyFraction = Number(form.elements.kelly_fraction.value);
+            if (evThreshold === null) {
+              return `${uiLabels.minimum_expected_value}は0以上で入力してください。`;
+            }
+            if (!Number.isFinite(kellyFraction) || kellyFraction < 0 || kellyFraction > 1) {
+              return "Kelly係数は0以上1以下で入力してください。";
+            }
+          } else {
+            const maxCount = Number(form.elements.max_selection_count.value);
+            const coverage = Number(form.elements.min_coverage_probability.value);
+            const groupEv = Number(form.elements.min_group_expected_value.value);
+            const profitRateText = String(form.elements.min_profit_rate.value ?? "").trim();
+            const profitRate = Number(profitRateText);
+            const fixedCount = Number(form.elements.fixed_selection_count.value);
+            if (!Number.isInteger(maxCount) || maxCount < 1 || (activeTicket === "win" && maxCount > activeHorses().length)) {
+              return activeTicket === "quinella" ? `${uiLabels.max_pair_count}は正の整数で入力してください。` : `${uiLabels.max_selection_count}を出走頭数以内の正の整数で入力してください。`;
+            }
+            if (!Number.isFinite(coverage) || coverage < 0 || coverage > 1) {
+              return `${uiLabels.minimum_coverage_probability}は0以上1以下で入力してください。`;
+            }
+            if (!Number.isFinite(groupEv) || groupEv < 0) {
+              return `${uiLabels.minimum_group_expected_value}は0以上で入力してください。`;
+            }
+            if (!profitRateText || !Number.isFinite(profitRate) || profitRate < 0) {
+              return `${uiLabels.minimum_profit_rate}は0以上で入力してください。`;
+            }
+            if (!Number.isInteger(fixedCount) || fixedCount < 0 || fixedCount > maxCount || fixedCount > activeHorses().length) {
+              return "手動指定数は対象数以内の整数で入力してください。";
+            }
+          }
+          return "";
+        };
+
+        const renderValue = (result) => {
+          valueRows.replaceChildren();
+          for (const item of result.selections) {
+            const row = document.createElement("tr");
+            addCell(row, item.horse_numbers ? item.horse_numbers.join("-") : String(item.horse_number));
+            addCell(row, `${(item.predicted_probability * 100).toFixed(2)}%`);
+            addCell(row, (item.odds ?? item.win_odds).toFixed(1));
+            addCell(row, item.expected_value.toFixed(3));
+            addCell(row, item.full_kelly.toFixed(4));
+            addCell(row, item.fractional_kelly.toFixed(4));
+            addCell(row, `${yen.format(item.stake)}円`);
+            addCell(row, `${yen.format(item.expected_return ?? item.stake * item.expected_value)}円`);
+            valueRows.appendChild(row);
+          }
+        };
+
+        const renderDutching = (result) => {
+          document.getElementById("custom-dutching-count").textContent = `${result.selected_count}${activeTicket === "quinella" ? "組" : "頭"}`;
+          document.getElementById("custom-dutching-coverage").textContent = `${(result.coverage_probability * 100).toFixed(2)}%`;
+          document.getElementById("custom-dutching-ev").textContent = result.group_expected_value.toFixed(3);
+          document.getElementById("custom-dutching-min-payout").textContent = `${yen.format(result.minimum_payout)}円`;
+          document.getElementById("custom-dutching-min-profit").textContent = `${yen.format(result.minimum_profit)}円`;
+          dutchingRows.replaceChildren();
+          for (const item of result.selections) {
+            const row = document.createElement("tr");
+            addCell(row, item.horse_numbers ? item.horse_numbers.join("-") : String(item.horse_number));
+            addCell(row, `${(item.predicted_probability * 100).toFixed(2)}%`);
+            addCell(row, (item.odds ?? item.win_odds).toFixed(1));
+            addCell(row, `${yen.format(item.stake)}円`);
+            addCell(row, `${yen.format(item.estimated_payout)}円`);
+            addCell(row, `${yen.format(item.estimated_profit)}円`);
+            dutchingRows.appendChild(row);
+          }
+          evaluationRows.replaceChildren();
+          for (const item of result.evaluated_counts) {
+            const row = document.createElement("tr");
+            if (result.selections.length && item.selection_count === result.selected_count) {
+              row.className = "selected-row";
+            }
+            addCell(row, String(item.selection_count));
+            addCell(row, item.horse_pairs ? item.horse_pairs.map((pair) => pair.join("-")).join(", ") : item.horse_numbers.join(", "));
+            addCell(row, `${(item.coverage_probability * 100).toFixed(2)}%`);
+            addCell(row, item.group_expected_value.toFixed(3));
+            addCell(row, `${yen.format(item.minimum_payout)}円`);
+            addCell(row, `${yen.format(item.minimum_profit)}円`);
+            addCell(row, item.eligible ? "適格" : "除外");
+            addCell(row, rejectionReasonText(item.rejection_reasons), "rejection-reason-cell");
+            evaluationRows.appendChild(row);
+          }
+        };
+
+        const recalculate = () => {
+          setMethodFields();
+          const message = validate();
+          error.textContent = message;
+          error.hidden = !message;
+          if (message) {
+            empty.hidden = true;
+            summary.hidden = true;
+            valueTable.hidden = true;
+            dutchingTable.hidden = true;
+            dutchingMetrics.hidden = true;
+            dutchingEvaluations.hidden = true;
+            return;
+          }
+
+          const method = form.elements.method.value;
+          const stakeUnit = Number(data.stake_unit);
+          const budget = activeTicket === "quinella" ? Number(form.elements.budget.value) : Math.floor(Number(form.elements.budget.value) / stakeUnit) * stakeUnit;
+          let result;
+          let noPurchaseReason = "";
+          if (method === "value") {
+            const settings = {
+              ev_threshold: parseMinimumEv(form.elements.ev_threshold.value),
+              kelly_fraction: Number(form.elements.kelly_fraction.value),
+            };
+            const details = activeTicket === "quinella" ? [] : calculateValueDetails(activeHorses(), budget, stakeUnit, settings);
+            result = activeTicket === "quinella" ? calculateQuinellaSimulation(activeHorses(), budget, stakeUnit, settings, "value") : valueSimulationResult(details, budget, stakeUnit, settings);
+            noPurchaseReason = valueNoPurchaseReason(details, stakeUnit, settings.kelly_fraction);
+            if (activeTicket === "quinella") noPurchaseReason = `${uiLabels.minimum_expected_value}とKelly基準を満たす購入単位以上の候補がありません。`;
+            renderValue(result);
+          } else {
+            const settings = {
+              max_selection_count: Number(form.elements.max_selection_count.value),
+              min_coverage_probability: Number(form.elements.min_coverage_probability.value),
+              min_group_expected_value: Number(form.elements.min_group_expected_value.value),
+              min_profit_rate: Number(form.elements.min_profit_rate.value) / 100,
+            };
+            result = activeTicket === "quinella" ? calculateQuinellaSimulation(activeHorses(), budget, stakeUnit, settings, "dutching", Number(form.elements.fixed_selection_count.value)) : calculateDutchingSimulation(activeHorses(), budget, stakeUnit, settings, Number(form.elements.fixed_selection_count.value));
+            if (activeTicket === "quinella") noPurchaseReason = "設定条件を満たす候補がありません。";
+            renderDutching(result);
+          }
+
+          document.getElementById("custom-simulator-method").textContent = method === "value" ? uiLabels.simulation_method_value : uiLabels.simulation_method_dutching;
+          document.getElementById("custom-simulator-budget").textContent = `${yen.format(result.budget)}円`;
+          document.getElementById("custom-simulator-total").textContent = `${yen.format(result.total_stake)}円`;
+          document.getElementById("custom-simulator-unused").textContent = `${yen.format(result.unused_budget)}円`;
+          summary.hidden = false;
+          empty.hidden = result.selections.length > 0;
+          emptyReason.textContent = result.selections.length || !noPurchaseReason ? "" : `：${noPurchaseReason}`;
+          valueTable.hidden = method !== "value" || result.selections.length === 0;
+          dutchingTable.hidden = method !== "dutching" || result.selections.length === 0;
+          dutchingMetrics.hidden = method !== "dutching";
+          dutchingEvaluations.hidden = method !== "dutching";
+        };
+
+        form.elements.method.addEventListener("change", recalculate);
+        const resetTicketDefaults = () => {
+          const settingsData = activeData();
+          const value = settingsData?.value;
+          const dutching = settingsData?.dutching;
+          if (value && dutching) {
+            form.elements.budget.value = String(value.budget);
+            data.stake_unit = value.stake_unit;
+            form.elements.budget.min = String(value.stake_unit);
+            form.elements.budget.step = String(value.stake_unit);
+            document.getElementById("custom-stake-unit").textContent = String(value.stake_unit);
+            for (const key of ["ev_threshold", "kelly_fraction"]) form.elements[key].value = String(value.settings[key]);
+            for (const key of ["max_selection_count", "min_coverage_probability", "min_group_expected_value"]) form.elements[key].value = String(dutching.settings[key]);
+            form.elements.min_profit_rate.value = String((dutching.settings.min_profit_rate ?? 0.20)*100);
+          }
+          const pairMode = activeTicket === "quinella";
+          const count = activeHorses().length;
+          if (!pairMode) form.elements.max_selection_count.value = String(Math.min(count, Number(form.elements.max_selection_count.value)));
+          form.elements.max_selection_count.max = String(Math.max(count, Number(form.elements.max_selection_count.value)));
+          form.elements.fixed_selection_count.replaceChildren(new Option("自動選択", "0"));
+          for (let i = 1; i <= count; i += 1) form.elements.fixed_selection_count.add(new Option(`${i}${pairMode ? "組" : "頭"}`, String(i)));
+          form.elements.method.querySelector('option[value="dutching"]').textContent = uiLabels.simulation_method_dutching;
+          root.querySelectorAll("th, label, h3, strong").forEach((element) => {
+            if (element.children.length) return;
+            element.dataset.winLabel ??= element.textContent;
+            const original = element.dataset.winLabel;
+            element.textContent = pairMode ? original.replaceAll(uiLabels.max_selection_count, uiLabels.max_pair_count).replaceAll(uiLabels.purchase_selection_count, uiLabels.purchase_pair_count).replaceAll("馬番", "馬番ペア").replaceAll(uiLabels.win_probability, uiLabels.quinella_probability).replaceAll("単勝オッズ", "馬連オッズ") : original;
+          });
+          root.querySelectorAll('[data-count-label]').forEach((element) => {
+            element.textContent = pairMode ? element.dataset.countLabel.replaceAll(uiLabels.max_selection_count, uiLabels.max_pair_count).replaceAll(uiLabels.purchase_selection_count, uiLabels.purchase_pair_count) : element.dataset.countLabel;
+          });
+          root.querySelectorAll('[data-term-key]').forEach((element) => {
+            const trigger = element.querySelector('.tooltip-trigger');
+            const content = element.querySelector('.tooltip-content');
+            content.dataset.winText ??= content.textContent;
+            trigger.dataset.winLabel ??= trigger.getAttribute('aria-label');
+            const text = pairMode ? data.display.quinella_tooltips[element.dataset.termKey] : null;
+            content.textContent = text || content.dataset.winText;
+            trigger.setAttribute('aria-label', text || trigger.dataset.winLabel);
+          });
+        };
+        root.addEventListener("ticket-change", (event) => {
+          activeTicket = event.detail.ticket;
+          resetTicketDefaults();
+          recalculate();
+        });
+        document.addEventListener("ai-method-change", (event) => {
+          if (!event.target?.classList?.contains("simulation-method-tabs")) {
+            return;
+          }
+          const method = event.detail?.method;
+          if (!method || !data.methods?.[method]) {
+            return;
+          }
+          activeAiMethod = method;
+          resetTicketDefaults();
+          recalculate();
+        });
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          recalculate();
+        });
+        recalculate();
+      })();
+    </script>
+    
+    
+
+    
+
+    <p class="small">本ページはAIによる確率推定と購入シミュレーションを掲載するもので、的中や利益を保証するものではありません。投票はご自身の判断で行ってください。</p>
+  </main>
+
+
+<script>
+    const initializeSortableTable = (table) => {
+      const body = table.tBodies[0];
+      if (!body) return;
+
+      const buttons = Array.from(table.querySelectorAll("thead .sort-button"));
+      Array.from(body.rows).forEach((row, index) => {
+        row.dataset.originalIndex = String(index);
+      });
+
+      const originalIndex = (row) => Number(row.dataset.originalIndex);
+      const resetHeader = (button) => {
+        button.closest("th").setAttribute("aria-sort", "none");
+        button.querySelector(".sort-indicator").textContent = "↕";
+      };
+      const readValue = (row, columnIndex, valueType) => {
+        const cell = row.cells[columnIndex];
+        const rawValue = valueType === "number"
+          ? (cell?.dataset.sortValue ?? "")
+          : (cell?.textContent?.trim() ?? "");
+        if (["", "-", "null", "undefined", "NaN"].includes(rawValue)) return null;
+        if (valueType === "text") return rawValue;
+        const number = Number(rawValue);
+        return Number.isFinite(number) ? number : null;
+      };
+
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          const header = button.closest("th");
+          const currentDirection = header.getAttribute("aria-sort") || "none";
+          const firstDirection = button.dataset.sortFirst === "descending" ? "descending" : "ascending";
+          const oppositeDirection = firstDirection === "ascending" ? "descending" : "ascending";
+          const nextDirection = currentDirection === "none"
+            ? firstDirection
+            : currentDirection === firstDirection
+              ? oppositeDirection
+              : "none";
+
+          buttons.forEach(resetHeader);
+          const rows = Array.from(body.rows);
+          if (nextDirection === "none") {
+            rows.sort((rowA, rowB) => originalIndex(rowA) - originalIndex(rowB));
+          } else {
+            header.setAttribute("aria-sort", nextDirection);
+            button.querySelector(".sort-indicator").textContent = nextDirection === "ascending" ? "▲" : "▼";
+            const columnIndex = Number(button.dataset.sortColumn);
+            const valueType = button.dataset.sortType;
+            rows.sort((rowA, rowB) => {
+              const valueA = readValue(rowA, columnIndex, valueType);
+              const valueB = readValue(rowB, columnIndex, valueType);
+              if (valueA === null && valueB === null) return originalIndex(rowA) - originalIndex(rowB);
+              if (valueA === null) return 1;
+              if (valueB === null) return -1;
+              const comparison = valueType === "text"
+                ? valueA.localeCompare(valueB, "ja")
+                : valueA - valueB;
+              if (comparison === 0) return originalIndex(rowA) - originalIndex(rowB);
+              return nextDirection === "ascending" ? comparison : -comparison;
+            });
+          }
+          rows.forEach((row) => body.appendChild(row));
+        });
+      }
+    };
+
+    function directScopedPanels(tabList, selector) {
+      return Array.from(tabList.parentElement.children).filter((element) => element.matches(selector));
+    }
+
+    function activateTicketTabList(tabList, ticket) {
+      Array.from(tabList.querySelectorAll("[data-ticket-tab]")).forEach((tab) => {
+        const selected = tab.dataset.ticketTab === ticket;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      directScopedPanels(tabList, "[data-ticket-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.ticketPanel !== ticket;
+      });
+    }
+
+    function activateAiMethodTabList(tabList, method) {
+      Array.from(tabList.querySelectorAll("[data-ai-tab]")).forEach((tab) => {
+        const selected = tab.dataset.aiMethod === method;
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      directScopedPanels(tabList, "[data-ai-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.aiMethod !== method;
+      });
+    }
+
+    (() => {
+      const ticketTabLists = Array.from(document.querySelectorAll(".ticket-tabs"));
+      ticketTabLists.forEach((tabList) => {
+        const tabs = Array.from(tabList.querySelectorAll("[data-ticket-tab]"));
+        const activateTicket = (ticket) => {
+          activateTicketTabList(tabList, ticket);
+          tabList.dispatchEvent(new CustomEvent("ticket-change", { bubbles: true, detail: { ticket } }));
+        };
+        tabs.forEach((tab) => {
+          tab.addEventListener("click", () => activateTicket(tab.dataset.ticketTab));
+          tab.addEventListener("keydown", (event) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (tabs.indexOf(tab) + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+            activateTicket(tabs[index].dataset.ticketTab);
+            tabs[index].focus();
+          });
+        });
+      });
+      const aiMethodTabLists = Array.from(document.querySelectorAll(".prediction-method-tabs, .simulation-method-tabs, .result-method-tabs"));
+      aiMethodTabLists.forEach((tabList) => {
+        const tabs = Array.from(tabList.querySelectorAll("[data-ai-tab]"));
+        const activateAiMethod = (method) => {
+          activateAiMethodTabList(tabList, method);
+          tabList.dispatchEvent(new CustomEvent("ai-method-change", { bubbles: true, detail: { method } }));
+        };
+        tabs.forEach((tab) => {
+          tab.addEventListener("click", () => activateAiMethod(tab.dataset.aiMethod));
+          tab.addEventListener("keydown", (event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            const offset = event.key === "ArrowRight" ? 1 : -1;
+            const target = tabs[(tabs.indexOf(tab) + offset + tabs.length) % tabs.length];
+            activateAiMethod(target.dataset.aiMethod);
+            target.focus();
+            event.preventDefault();
+          });
+        });
+        if (tabs.length) {
+          activateAiMethod(tabs[0].dataset.aiMethod);
+        }
+      });
+
+      const tooltipTriggers = Array.from(document.querySelectorAll(".tooltip-trigger"));
+      const closeTooltips = () => {
+        for (const trigger of tooltipTriggers) {
+          trigger.closest(".term-tooltip").removeAttribute("data-open");
+          trigger.setAttribute("aria-expanded", "false");
+        }
+      };
+
+      for (const trigger of tooltipTriggers) {
+        trigger.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const tooltip = trigger.closest(".term-tooltip");
+          const shouldOpen = tooltip.getAttribute("data-open") !== "true";
+          closeTooltips();
+          if (shouldOpen) {
+            tooltip.setAttribute("data-open", "true");
+            trigger.setAttribute("aria-expanded", "true");
+          }
+        });
+      }
+      document.addEventListener("click", closeTooltips);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closeTooltips();
+          if (document.activeElement?.classList.contains("tooltip-trigger")) {
+            document.activeElement.blur();
+          }
+        }
+      });
+      document.querySelectorAll(
+        ".prediction-table[data-sortable], .result-table[data-sortable]"
+      ).forEach(initializeSortableTable);
+    })();
+</script>
+
+</body>
+</html>
